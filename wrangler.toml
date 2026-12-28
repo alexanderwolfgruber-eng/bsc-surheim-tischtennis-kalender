@@ -1,6 +1,14 @@
+
 name = "bscsurheimtischtenniskalender"
 main = "src/index.js"
 compatibility_date = "2026-12-28"
+
+[[kv_namespaces]]
+binding = "CALENDAR_CACHE"
+id = "af29e01a62f74da4a756d2245c05263c"
+
+[triggers]
+crons = ["*/30 * * * *"]
 
 [assets]
 directory = "./public"
