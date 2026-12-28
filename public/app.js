@@ -376,7 +376,9 @@ function renderList(events) {
           <div class="details">
             <strong>${e.title}</strong>
             <small>
-              ${e.allDay ? "Ganztägig" : fmtTime.format(d)}
+              ${e.allDay
+  ? `Ganztägig · ${eventDateLabel(e)}`
+  : fmtTime.format(d)}
               · ${e.source}
               ${e.location ? " · " + e.location : ""}
             </small>
