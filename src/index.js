@@ -128,13 +128,14 @@ async function refreshCalendar(env) {
       const events = parseFeed(feed, ics);
 
       results.push({
-        id: feed.id,
-        name: feed.name,
-        color: feed.color,
-        count: events.length,
-        stale: false,
-        events
-      });
+  id: feed.id,
+  name: feed.name,
+  color: feed.color,
+  count: oldEventsForFeed.length,
+  stale: true,
+  error: error.message,
+  events: oldEventsForFeed
+});
 
       successfulUpdates++;
 
