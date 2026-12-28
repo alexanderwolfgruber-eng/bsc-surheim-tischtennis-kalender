@@ -1,0 +1,115 @@
+import ICAL from "ical.js";
+
+const FEEDS = [
+  { id: "herren1", name: "Herren 1", color: "#22c55e", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3114154&groupUrlId=523893" },
+  { id: "herren2", name: "Herren 2", color: "#facc15", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3117444&groupUrlId=524212" },
+  { id: "herren3", name: "Herren 3", color: "#a855f7", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3149543&groupUrlId=529837" },
+  { id: "jugend1", name: "Jugend 1", color: "#3b82f6", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3119831&groupUrlId=524312" },
+  { id: "jugend2", name: "Jugend 2", color: "#ef4444", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3163485&groupUrlId=524481" },
+  { id: "allgemein", name: "Allgemein", color: "#94a3b8", url: "https://p184-caldav.icloud.com/published/2/MjIzNjc1MzM0MjUyMjM2N-Dx2PQOUsVyFnlUSNl_6yWGh0XvFB_ECezSgovIzFlPnO7_cnzLeYzs5yoB9OoxXOQ7FyaEqiTrb4U7mYDVQz0" }
+];
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status,
+  headers: {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": "*",
+    "cache-control": "public, max-age=300"
+  }
+});
+
+function unfoldICS(text) {
+  return text.replace(/\r?\n[ \t]/g, "");
+}
+
+function parseFeed(feed, ics) {
+  const root = new ICAL.Component(ICAL.parse(unfoldICS(ics)));
+  return root.getAllSubcomponents("vevent").map((component, index) => {
+    const event = new ICAL.Event(component);
+    const start = event.startDate;
+    const end = event.endDate;
+    const jsStart = start ? start.toJSDate() : null;
+    const jsEnd = end ? end.toJSDate() : null;
+    if (!jsStart || Number.isNaN(jsStart.getTime())) return null;
+
+    const get = (name) => {
+      const prop = component.getFirstProperty(name);
+      return prop ? String(prop.getFirstValue() ?? "") : "";
+    };
+
+    return {
+      id: `${feed.id}-${event.uid || index}`,
+      sourceId: feed.id,
+      source: feed.name,
+      color: feed.color,
+      title: event.summary || "Termin",
+      description: event.description || "",
+      location: event.location || "",
+      start: jsStart.toISOString(),
+      end: jsEnd && !Number.isNaN(jsEnd.getTime()) ? jsEnd.toISOString() : null,
+      allDay: Boolean(start.isDate),
+      status: get("status"),
+      url: get("url")
+    };
+  }).filter(Boolean);
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "GET, OPTIONS",
+          "access-control-allow-headers": "content-type"
+        }
+      });
+    }
+
+    if (url.pathname === "/api/feeds") {
+      return json(FEEDS.map(({ id, name, color }) => ({ id, name, color })));
+    }
+
+    if (url.pathname === "/api/events") {
+      const cache = caches.default;
+      const cacheKey = new Request(new URL("/api/events", url.origin).toString(), request);
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+
+      const results = await Promise.all(FEEDS.map(async (feed) => {
+        try {
+          const response = await fetch(feed.url, {
+            headers: { "user-agent": "BSC-Surheim-Kalender/1.0" },
+            cf: { cacheTtl: 300, cacheEverything: true }
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const ics = await response.text();
+          return { feed, events: parseFeed(feed, ics), error: null };
+        } catch (error) {
+          return { feed, events: [], error: String(error.message || error) };
+        }
+      }));
+
+      const payload = {
+        updatedAt: new Date().toISOString(),
+        events: results.flatMap((r) => r.events),
+        feeds: results.map((r) => ({
+          id: r.feed.id,
+          name: r.feed.name,
+          color: r.feed.color,
+          count: r.events.length,
+          error: r.error
+        }))
+      };
+
+      const response = json(payload);
+      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      return response;
+    }
+
+    if (env.ASSETS) return env.ASSETS.fetch(request);
+    return new Response("Not found", { status: 404 });
+  }
+};

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>BSC Surheim – Spielplan & Termine</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="calendar">
+      <header class="heading">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> BSC SURHEIM · TISCHTENNIS</div>
+          <h1>Spielplan &amp; Termine</h1>
+          <p class="muted" id="event-count">Kalender wird geladen …</p>
+        </div>
+        <div class="view-switch">
+          <button class="active" id="month-view">▦ Kalender</button>
+          <button id="list-view">☷ Liste</button>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div class="filters">
+          <button class="filter-action" id="all-on">Alle anwählen</button>
+          <button class="filter-action" id="all-off">Auswahl aufheben</button>
+          <button class="filter-action" id="home-only">Nur Heimspiele</button>
+        </div>
+        <div class="team-filters" id="team-filters"></div>
+      </div>
+
+      <div class="monthbar">
+        <div class="month-controls">
+          <button class="nav" id="prev" aria-label="Vorheriger Monat">‹</button>
+          <strong id="month-label">Monat</strong>
+          <button class="nav" id="next" aria-label="Nächster Monat">›</button>
+          <button class="today" id="today">Heute</button>
+        </div>
+        <div class="month-shortcuts" id="month-shortcuts"></div>
+      </div>
+
+      <div class="legend" id="legend"></div>
+      <div id="notice" class="notice" hidden></div>
+      <div id="calendar-grid" class="calendar-grid"></div>
+      <div id="event-list" class="event-list" hidden></div>
+      <footer class="footer">
+        <span id="updated">Daten werden geladen …</span>
+        <button id="refresh" class="text-button">↻ Aktualisieren</button>
+      </footer>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
