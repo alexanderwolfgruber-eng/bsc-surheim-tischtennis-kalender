@@ -1,21 +1,25 @@
 
 /* =========================================
-   BSC SURHEIM – MODERNES KALENDERDESIGN
+   BSC SURHEIM – SPORTLICHES KALENDERDESIGN
+   Dunkelblau · Schwarz · Weiß
    ========================================= */
 
 :root {
   color-scheme: light;
 
-  --bg: #f3f6fb;
+  --bg: #f1f4f8;
   --panel: #ffffff;
-  --panel-soft: #f8fafc;
-  --line: #e5eaf1;
+  --panel-soft: #f6f8fb;
+  --line: #e1e6ee;
 
-  --text: #17243a;
-  --muted: #718096;
+  --text: #111827;
+  --muted: #64748b;
   --navy: #172b4d;
-  --accent: #e9b928;
+  --navy-dark: #101e36;
+  --navy-light: #e9eef6;
+  --accent: #263f66;
 
+  /* Mannschaftsfarben bleiben erhalten */
   --green: #22c55e;
   --yellow: #facc15;
   --purple: #a855f7;
@@ -23,7 +27,7 @@
   --red: #ef4444;
   --grey: #94a3b8;
 
-  --shadow: 0 12px 35px rgba(30, 50, 80, 0.07);
+  --shadow: 0 10px 30px rgba(16, 30, 54, .08);
 }
 
 * {
@@ -32,23 +36,22 @@
 
 body {
   margin: 0;
-  background:
-    radial-gradient(circle at 10% 0%, #e8f0fc 0, transparent 35%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
-  font: 500 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font: 500 15px/1.5 system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 button {
   font: inherit;
   cursor: pointer;
-  transition: background .18s ease, border-color .18s ease,
-    color .18s ease, transform .18s ease, box-shadow .18s ease;
+  transition: background .18s ease, color .18s ease,
+    border-color .18s ease, transform .18s ease,
+    box-shadow .18s ease;
 }
 
 button:focus-visible {
-  outline: 3px solid rgba(59, 130, 246, .35);
+  outline: 3px solid rgba(37, 99, 235, .35);
   outline-offset: 3px;
 }
 
@@ -56,55 +59,71 @@ button:hover {
   transform: translateY(-1px);
 }
 
-/* Hauptbereich */
+/* =========================================
+   HAUPTBEREICH
+   ========================================= */
 
 .shell {
   width: 100%;
   max-width: 1500px;
   margin: 0 auto;
-  padding: 30px;
+  padding: 22px;
 }
 
 .calendar {
+  overflow: hidden;
   background: var(--panel);
-  border: 1px solid rgba(220, 228, 239, .9);
-  border-radius: 24px;
-  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid #dfe5ed;
+  border-radius: 17px;
   box-shadow: var(--shadow);
+  padding: clamp(20px, 2.5vw, 32px);
 }
 
-/* Kopfbereich */
+/* =========================================
+   KOPFBEREICH – DUNKELBLAU
+   ========================================= */
 
 .heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 24px;
-  padding-bottom: 26px;
-  border-bottom: 1px solid var(--line);
+
+  margin: calc(clamp(20px, 2.5vw, 32px) * -1);
+  margin-bottom: 0;
+  padding: 28px clamp(20px, 2.5vw, 32px);
+
+  background: linear-gradient(
+    115deg,
+    var(--navy-dark),
+    var(--navy) 65%,
+    #29466f
+  );
+
+  border-bottom: 4px solid #0d192c;
 }
 
 .eyebrow {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #64748b;
+  color: #d3deec;
   font-size: 12px;
   font-weight: 850;
-  letter-spacing: .12em;
+  letter-spacing: .13em;
 }
 
 .dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 4px rgba(233, 185, 40, .15);
+  background: white;
+  box-shadow: 0 0 0 4px rgba(255,255,255,.13);
 }
 
 h1 {
-  margin: 9px 0 4px;
-  color: var(--navy);
+  margin: 10px 0 4px;
+  color: white;
   font-size: clamp(27px, 3vw, 38px);
   line-height: 1.15;
   font-weight: 850;
@@ -113,7 +132,7 @@ h1 {
 
 .muted {
   margin: 7px 0 0;
-  color: var(--muted);
+  color: #d1dbea;
   font-size: 14px;
 }
 
@@ -121,41 +140,49 @@ h1 {
   color: var(--muted);
 }
 
-/* Ansichtsumschalter */
+/* =========================================
+   ANSICHTSUMSCHALTER
+   ========================================= */
 
 .view-switch {
   display: flex;
   gap: 4px;
   padding: 5px;
-  background: #f1f5f9;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  background: rgba(0,0,0,.18);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 10px;
 }
 
 .view-switch button {
   padding: 10px 15px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: transparent;
-  color: #64748b;
+  color: #dbe5f2;
   font-size: 14px;
   font-weight: 750;
 }
 
-.view-switch button.active {
-  background: var(--navy);
-  color: white;
-  box-shadow: 0 3px 8px rgba(23, 43, 77, .16);
+.view-switch button:hover {
+  background: rgba(255,255,255,.12);
 }
 
-/* Filterbereich */
+.view-switch button.active {
+  background: white;
+  color: var(--navy);
+  box-shadow: 0 2px 7px rgba(0,0,0,.15);
+}
+
+/* =========================================
+   FILTERBEREICH
+   ========================================= */
 
 .toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  padding: 21px 0;
+  padding: 23px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -177,31 +204,32 @@ h1 {
 .filters button,
 .team-chip {
   padding: 9px 13px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  border: 1px solid #dce3ec;
+  border-radius: 8px;
   background: white;
-  color: #53647b;
+  color: #35445a;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 750;
 }
 
 .filters button:hover,
 .team-chip:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--navy-light);
+  border-color: #9eafc6;
+  color: var(--navy);
 }
 
 .filters button.active {
-  background: #eaf2ff;
-  color: #2457a6;
-  border-color: #b9d1f6;
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
 }
 
 .team-filters {
   padding: 8px;
-  background: #f8fafc;
+  background: var(--panel-soft);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .team-chip {
@@ -225,7 +253,9 @@ h1 {
   background: transparent;
 }
 
-/* Monatsnavigation */
+/* =========================================
+   MONATSNAVIGATION
+   ========================================= */
 
 .monthbar {
   display: flex;
@@ -233,6 +263,10 @@ h1 {
   align-items: center;
   gap: 16px;
   padding: 23px 0 19px;
+}
+
+.month-controls {
+  gap: 9px;
 }
 
 .month-controls strong {
@@ -247,10 +281,16 @@ h1 {
 .month-controls button,
 .month-shortcuts button {
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 8px;
   background: white;
-  color: #52647c;
+  color: #35445a;
   font-weight: 750;
+}
+
+.month-controls button:hover,
+.month-shortcuts button:hover {
+  background: var(--navy-light);
+  border-color: #aab9ce;
 }
 
 .month-controls .nav {
@@ -263,29 +303,36 @@ h1 {
 
 .month-controls .today {
   padding: 10px 15px;
-  background: #edf3fb;
-  color: var(--navy);
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+}
+
+.month-controls .today:hover {
+  background: var(--navy-dark);
 }
 
 .month-shortcuts button {
   padding: 9px 12px;
-  color: #718096;
+  color: #64748b;
   font-size: 13px;
   white-space: nowrap;
 }
 
 .month-shortcuts button.active {
-  background: #eaf2ff;
-  color: #2457a6;
-  border-color: #b9d1f6;
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
 }
 
-/* Mannschaftslegende */
+/* =========================================
+   MANNSCHAFTSLEGENDE
+   ========================================= */
 
 .legend {
   gap: 17px;
   padding: 0 3px 17px;
-  color: #607087;
+  color: #53647b;
   font-size: 13px;
 }
 
@@ -302,17 +349,19 @@ h1 {
   background: var(--team);
 }
 
-/* Kalender */
+/* =========================================
+   KALENDER
+   ========================================= */
 
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
 }
 
 .weekday {
   padding: 9px 0;
-  color: #8492a6;
+  color: #64748b;
   font-size: 12px;
   font-weight: 850;
   text-align: center;
@@ -325,34 +374,36 @@ h1 {
   min-height: 145px;
   padding: 10px;
   overflow: hidden;
-  background: #fbfcfe;
-  border: 1px solid #e8edf4;
-  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #e3e8ef;
+  border-radius: 9px;
 }
 
 .day.outside {
-  background: #f6f8fb;
-  opacity: .48;
+  background: #f3f5f8;
+  opacity: .5;
 }
 
 .day.today {
-  background: #fffdf5;
-  border: 2px solid #e8c34c;
+  background: #edf2f9;
+  border: 2px solid var(--navy);
   padding: 9px;
 }
 
 .day-number {
   margin-bottom: 8px;
-  color: #52647c;
+  color: #35445a;
   font-size: 13px;
   font-weight: 850;
 }
 
 .day.today .day-number {
-  color: #a47b0b;
+  color: var(--navy);
 }
 
-/* Termine im Kalender */
+/* =========================================
+   TERMINE
+   ========================================= */
 
 .event {
   display: block;
@@ -362,11 +413,11 @@ h1 {
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--event-color), transparent 70%);
   border-left: 3px solid var(--event-color);
-  border-radius: 7px;
+  border-radius: 5px;
   background: color-mix(in srgb, var(--event-color), white 91%);
-  color: #26364c;
+  color: #202b3b;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 750;
   line-height: 1.35;
   text-align: left;
   text-overflow: ellipsis;
@@ -384,31 +435,36 @@ h1 {
 }
 
 .event-time {
-  color: #718096;
+  color: #64748b;
   font-size: 10px;
   font-weight: 600;
 }
 
 .more {
   padding: 4px 3px;
-  color: #718096;
+  color: #64748b;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 750;
 }
 
-/* Fehlermeldung */
+/* =========================================
+   FEHLERMELDUNG
+   ========================================= */
 
 .notice {
   margin: 5px 0 17px;
   padding: 13px 16px;
-  border: 1px solid #f0d99b;
-  border-radius: 12px;
+  border: 1px solid #e5c779;
+  border-left: 4px solid #a77a17;
+  border-radius: 7px;
   background: #fff9e9;
-  color: #886514;
+  color: #755716;
   font-size: 13px;
 }
 
-/* Listenansicht */
+/* =========================================
+   LISTENANSICHT
+   ========================================= */
 
 .event-list {
   display: grid;
@@ -429,13 +485,13 @@ h1 {
   padding: 15px 16px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--event-color);
-  border-radius: 12px;
-  background: #fbfcfe;
+  border-radius: 8px;
+  background: #fff;
   transition: background .18s ease, transform .18s ease;
 }
 
 .list-event:hover {
-  background: #f3f7fc;
+  background: #f3f6fa;
   transform: translateX(2px);
 }
 
@@ -446,12 +502,12 @@ h1 {
 .list-event strong {
   display: block;
   margin-bottom: 3px;
-  color: #26364c;
+  color: #17243a;
   font-size: 14px;
 }
 
 .list-event small {
-  color: #718096;
+  color: #64748b;
   font-size: 12px;
 }
 
@@ -462,7 +518,9 @@ h1 {
   text-align: center;
 }
 
-/* Fußbereich */
+/* =========================================
+   FUSSBEREICH
+   ========================================= */
 
 .footer {
   display: flex;
@@ -476,16 +534,24 @@ h1 {
 }
 
 .text-button {
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: #52647c;
-  font-weight: 750;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--navy-light);
+  color: var(--navy);
+  font-weight: 800;
 }
 
 .text-button:hover {
-  background: #edf3fb;
+  background: var(--navy);
+  color: white;
+}
+
+/* Ansichten zuverlässig ein- und ausblenden */
+
+#calendar-grid[hidden],
+#event-list[hidden] {
+  display: none !important;
 }
 
 /* =========================================
@@ -494,11 +560,16 @@ h1 {
 
 @media (max-width: 1000px) {
   .shell {
-    padding: 16px;
+    padding: 12px;
   }
 
   .calendar {
     padding: 20px;
+  }
+
+  .heading {
+    margin: -20px -20px 0;
+    padding: 24px 20px;
   }
 
   .toolbar {
@@ -546,23 +617,24 @@ h1 {
 
 @media (max-width: 600px) {
   .shell {
-    padding: 7px;
+    padding: 5px;
   }
 
   .calendar {
-    padding: 14px 10px;
-    border-radius: 16px;
+    padding: 14px 9px;
+    border-radius: 12px;
   }
 
   .heading {
     align-items: flex-start;
     flex-direction: column;
-    gap: 17px;
-    padding-bottom: 17px;
+    gap: 16px;
+    margin: -14px -9px 0;
+    padding: 22px 15px;
   }
 
   h1 {
-    font-size: 27px;
+    font-size: 26px;
   }
 
   .view-switch {
@@ -630,7 +702,7 @@ h1 {
   .day {
     min-height: 82px;
     padding: 4px 3px;
-    border-radius: 8px;
+    border-radius: 6px;
   }
 
   .day.today {
@@ -646,7 +718,7 @@ h1 {
     margin: 3px 0;
     padding: 4px 3px;
     border-left-width: 2px;
-    border-radius: 5px;
+    border-radius: 4px;
     font-size: 9px;
   }
 
@@ -674,9 +746,4 @@ h1 {
     align-items: flex-start;
     flex-direction: column;
   }
-}
-/* Ansichten zuverlässig ein- und ausblenden */
-#calendar-grid[hidden],
-#event-list[hidden] {
-  display: none !important;
 }
