@@ -175,7 +175,7 @@ function isHome(event) {
   const separators = [
     /\s+vs\.?\s+/i,
     /\s+gegen\s+/i,
-    /\s+-\s+/,
+    /\s+-\s+/i,
     /\s+:\s+/
   ];
 
@@ -190,6 +190,73 @@ function isHome(event) {
   }
 
   return /grundschule\s+haslach/i.test(location);
+}
+
+// =========================================
+// MANNSCHAFTEN GRUPPIEREN
+// =========================================
+
+function getFeedGroup(feed) {
+  const identifier = `${feed.id || ""} ${feed.name || ""}`
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß]/g, "");
+
+  if (identifier.includes("jugend")) {
+    return "youth";
+  }
+
+  if (identifier.includes("herren")) {
+    return "men";
+  }
+
+  return null;
+}
+
+function getFeedsByGroup(group) {
+  return state.feeds.filter(feed => getFeedGroup(feed) === group);
+}
+
+function setGroupSelection(group) {
+  if (group === "all") {
+    state.feeds.forEach(feed => {
+      state.selected.add(feed.id);
+    });
+  } else {
+    state.selected.clear();
+
+    getFeedsByGroup(group).forEach(feed => {
+      state.selected.add(feed.id);
+    });
+  }
+
+  renderFilters();
+  render();
+}
+
+function updateGroupFilters() {
+  const allSelected =
+    state.feeds.length > 0 &&
+    state.feeds.every(feed => state.selected.has(feed.id));
+
+  const menFeeds = getFeedsByGroup("men");
+  const youthFeeds = getFeedsByGroup("youth");
+
+  const menSelected =
+    menFeeds.length > 0 &&
+    menFeeds.every(feed => state.selected.has(feed.id)) &&
+    state.selected.size === menFeeds.length;
+
+  const youthSelected =
+    youthFeeds.length > 0 &&
+    youthFeeds.every(feed => state.selected.has(feed.id)) &&
+    state.selected.size === youthFeeds.length;
+
+  $("group-all").classList.toggle("active", allSelected);
+  $("group-men").classList.toggle("active", menSelected);
+  $("group-youth").classList.toggle("active", youthSelected);
+
+  $("group-men").disabled = menFeeds.length === 0;
+  $("group-youth").disabled = youthFeeds.length === 0;
 }
 
 // =========================================
@@ -240,6 +307,7 @@ function renderFilters() {
       class="team-chip ${state.selected.has(feed.id) ? "" : "off"}"
       data-id="${escapeHTML(feed.id)}"
       style="--team:${escapeHTML(feed.color)}"
+      aria-pressed="${state.selected.has(feed.id)}"
     >
       <span class="swatch"></span>
       ${escapeHTML(feed.name)}
@@ -250,9 +318,11 @@ function renderFilters() {
     button.addEventListener("click", () => {
       const id = button.dataset.id;
 
-      state.selected.has(id)
-        ? state.selected.delete(id)
-        : state.selected.add(id);
+      if (state.selected.has(id)) {
+        state.selected.delete(id);
+      } else {
+        state.selected.add(id);
+      }
 
       renderFilters();
       render();
@@ -267,6 +337,8 @@ function renderFilters() {
         ${escapeHTML(f.name)}
       </span>
     `).join("");
+
+  updateGroupFilters();
 }
 
 // =========================================
@@ -423,7 +495,7 @@ function renderMonth(events) {
 }
 
 // =========================================
-// LISTENANSICHT – MODERNE TERMIN-KARTEN
+// LISTENANSICHT – TERMIN-KARTEN
 // =========================================
 
 function renderList(events) {
@@ -555,6 +627,10 @@ function render() {
     state.homeOnly
   );
 
+  $("home-only").textContent = state.homeOnly
+    ? "Alle Spiele anzeigen"
+    : "Nur Heimspiele";
+
   const staleFeeds = state.feeds.filter(f => f.stale);
 
   $("notice").hidden = !staleFeeds.length;
@@ -571,6 +647,8 @@ function render() {
 async function load() {
   $("updated").textContent = "Kalenderdaten werden geladen …";
 
+  $("refresh").disabled = true;
+
   try {
     const response = await fetch("/api/events");
 
@@ -582,6 +660,12 @@ async function load() {
 
     state.events = data.events || [];
     state.feeds = data.feeds || [];
+
+    const validIds = new Set(state.feeds.map(feed => feed.id));
+
+    state.selected = new Set(
+      [...state.selected].filter(id => validIds.has(id))
+    );
 
     if (!state.selected.size) {
       state.feeds.forEach(feed => state.selected.add(feed.id));
@@ -605,11 +689,30 @@ async function load() {
       `Kalender konnten nicht geladen werden: ${error.message}`;
 
     $("updated").textContent = "Verbindung fehlgeschlagen";
+
+  } finally {
+    $("refresh").disabled = false;
   }
 }
 
 // =========================================
-// BUTTONS UND BEDIENUNG
+// GRUPPENFILTER
+// =========================================
+
+$("group-all").addEventListener("click", () => {
+  setGroupSelection("all");
+});
+
+$("group-men").addEventListener("click", () => {
+  setGroupSelection("men");
+});
+
+$("group-youth").addEventListener("click", () => {
+  setGroupSelection("youth");
+});
+
+// =========================================
+// MONATSNAVIGATION
 // =========================================
 
 $("prev").addEventListener("click", () => {
@@ -644,6 +747,10 @@ $("today").addEventListener("click", () => {
   render();
 });
 
+// =========================================
+// ANSICHTSWECHSEL
+// =========================================
+
 $("month-view").addEventListener("click", () => {
   state.view = "month";
   render();
@@ -653,6 +760,10 @@ $("list-view").addEventListener("click", () => {
   state.view = "list";
   render();
 });
+
+// =========================================
+// ALLE MANNSCHAFTEN AN / AUS
+// =========================================
 
 $("all-on").addEventListener("click", () => {
   state.feeds.forEach(feed => state.selected.add(feed.id));
@@ -675,12 +786,7 @@ $("all-off").addEventListener("click", () => {
 $("home-only").addEventListener("click", () => {
   state.homeOnly = !state.homeOnly;
 
-  $("home-only").textContent = state.homeOnly
-    ? "Alle Spiele anzeigen"
-    : "Nur Heimspiele";
-
   render();
-  updateViewVisibility();
 });
 
 // =========================================
