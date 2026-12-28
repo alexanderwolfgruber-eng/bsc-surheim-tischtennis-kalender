@@ -1,4 +1,3 @@
-
 import ICAL from "ical.js";
 
 const FEEDS = [
@@ -25,18 +24,41 @@ function unfoldICS(text) {
   return text.replace(/\r?\n[ \t]/g, "");
 }
 
+// =========================================
+// DATUM FORMATIEREN
+// =========================================
+
+function formatDateOnly(date) {
+  return [
+    String(date.year).padStart(4, "0"),
+    String(date.month).padStart(2, "0"),
+    String(date.day).padStart(2, "0")
+  ].join("-");
+}
+
+// =========================================
+// ICS-KALENDER EINLESEN
+// =========================================
+
 function parseFeed(feed, ics) {
   const root = new ICAL.Component(ICAL.parse(unfoldICS(ics)));
 
   return root.getAllSubcomponents("vevent").map((component, index) => {
     const event = new ICAL.Event(component);
+
     const start = event.startDate;
     const end = event.endDate;
 
-    const jsStart = start ? start.toJSDate() : null;
+    if (!start) return null;
+
+    const allDay = Boolean(start.isDate);
+
+    const jsStart = start.toJSDate();
     const jsEnd = end ? end.toJSDate() : null;
 
-    if (!jsStart || Number.isNaN(jsStart.getTime())) return null;
+    if (!jsStart || Number.isNaN(jsStart.getTime())) {
+      return null;
+    }
 
     const get = (name) => {
       const prop = component.getFirstProperty(name);
@@ -48,17 +70,36 @@ function parseFeed(feed, ics) {
       sourceId: feed.id,
       source: feed.name,
       color: feed.color,
+
       title: event.summary || "Termin",
       description: event.description || "",
       location: event.location || "",
-      start: jsStart.toISOString(),
-      end: jsEnd && !Number.isNaN(jsEnd.getTime()) ? jsEnd.toISOString() : null,
-      allDay: Boolean(start.isDate),
+
+      // Ganztägige Termine als reines Kalenderdatum speichern
+      start: allDay
+        ? formatDateOnly(start)
+        : jsStart.toISOString(),
+
+      // iCalendar-Enddatum bleibt exklusiv
+      end: end && jsEnd && !Number.isNaN(jsEnd.getTime())
+        ? (
+            allDay
+              ? formatDateOnly(end)
+              : jsEnd.toISOString()
+          )
+        : null,
+
+      allDay,
+
       status: get("status"),
       url: get("url")
     };
   }).filter(Boolean);
 }
+
+// =========================================
+// KALENDER AKTUALISIEREN
+// =========================================
 
 async function refreshCalendar(env) {
   const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
@@ -70,7 +111,7 @@ async function refreshCalendar(env) {
   const results = [];
   let successfulUpdates = 0;
 
-  // Kalender bewusst nacheinander abrufen
+  // Kalender nacheinander abrufen
   for (const feed of FEEDS) {
     try {
       const response = await fetch(feed.url, {
@@ -98,9 +139,11 @@ async function refreshCalendar(env) {
       successfulUpdates++;
 
     } catch (error) {
-      // Bei Fehlern die alten Termine behalten
+      // Bei Fehlern bisherige Termine behalten
       const oldFeed = oldFeeds.find(f => f.id === feed.id);
-      const oldEventsForFeed = oldEvents.filter(e => e.sourceId === feed.id);
+      const oldEventsForFeed = oldEvents.filter(
+        e => e.sourceId === feed.id
+      );
 
       results.push({
         id: feed.id,
@@ -120,8 +163,11 @@ async function refreshCalendar(env) {
     updatedAt: successfulUpdates > 0
       ? new Date().toISOString()
       : previous?.updatedAt || null,
+
     attemptedAt: new Date().toISOString(),
+
     events: results.flatMap(r => r.events),
+
     feeds: results.map(({ events, ...feed }) => feed)
   };
 
@@ -135,6 +181,10 @@ async function refreshCalendar(env) {
 
   return payload;
 }
+
+// =========================================
+// CLOUDFLARE WORKER
+// =========================================
 
 export default {
   async fetch(request, env, ctx) {
@@ -150,16 +200,22 @@ export default {
       });
     }
 
+    // Kalenderübersicht
     if (url.pathname === "/api/feeds") {
       return json(
-        FEEDS.map(({ id, name, color }) => ({ id, name, color }))
+        FEEDS.map(({ id, name, color }) => ({
+          id,
+          name,
+          color
+        }))
       );
     }
 
+    // Kalendertermine
     if (url.pathname === "/api/events") {
       let raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
 
-      // Einmalige Initialbefüllung beim ersten Aufruf
+      // Erstmalige Befüllung
       if (!raw) {
         const payload = await refreshCalendar(env);
         return json(payload);
@@ -168,13 +224,17 @@ export default {
       return json(JSON.parse(raw));
     }
 
+    // Statische Website ausliefern
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
 
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", {
+      status: 404
+    });
   },
 
+  // Automatische Aktualisierung
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(refreshCalendar(env));
   }
