@@ -1,4 +1,4 @@
-name = "bsc-surheim-tischtennis-kalender"
+name = "bscsurheimtischtenniskalender"
 main = "src/index.js"
 compatibility_date = "2026-12-28"
 
