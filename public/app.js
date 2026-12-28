@@ -66,7 +66,6 @@ function isHome(event) {
 // SICHTBARE TERMINE
 // =========================================
 
-
 function visibleEvents() {
   return state.events
     .filter(e => {
@@ -83,7 +82,6 @@ function visibleEvents() {
     })
     .sort((a, b) => new Date(a.start) - new Date(b.start));
 }
-
 
 // =========================================
 // MANNSCHAFTSFILTER
@@ -245,7 +243,7 @@ function renderMonth(events) {
 function renderList(events) {
   if (!events.length) {
     $("event-list").innerHTML =
-      '<div class="empty">Keine Termine in der aktuellen Auswahl.</div>';
+      '<div class="empty">Keine Termine in diesem Monat.</div>';
   } else {
     let last = "";
 
