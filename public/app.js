@@ -315,7 +315,7 @@ function renderMonth(events) {
     day.setDate(start.getDate() + i);
 
     const dayEvents = events.filter(e =>
-      sameDay(new Date(e.start), day)
+  eventOccursOnDay(e, day)
     );
 
     const classes = [
