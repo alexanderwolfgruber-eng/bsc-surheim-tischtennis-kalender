@@ -1,3 +1,4 @@
+
 import ICAL from "ical.js";
 
 const FEEDS = [
@@ -9,12 +10,14 @@ const FEEDS = [
   { id: "allgemein", name: "Allgemein", color: "#94a3b8", url: "https://p184-caldav.icloud.com/published/2/MjIzNjc1MzM0MjUyMjM2N-Dx2PQOUsVyFnlUSNl_6yWGh0XvFB_ECezSgovIzFlPnO7_cnzLeYzs5yoB9OoxXOQ7FyaEqiTrb4U7mYDVQz0" }
 ];
 
+const CACHE_KEY = "bsc-calendar-events-v1";
+
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status,
   headers: {
     "content-type": "application/json; charset=utf-8",
     "access-control-allow-origin": "*",
-    "cache-control": "public, max-age=300"
+    "cache-control": "public, max-age=60"
   }
 });
 
@@ -24,12 +27,15 @@ function unfoldICS(text) {
 
 function parseFeed(feed, ics) {
   const root = new ICAL.Component(ICAL.parse(unfoldICS(ics)));
+
   return root.getAllSubcomponents("vevent").map((component, index) => {
     const event = new ICAL.Event(component);
     const start = event.startDate;
     const end = event.endDate;
+
     const jsStart = start ? start.toJSDate() : null;
     const jsEnd = end ? end.toJSDate() : null;
+
     if (!jsStart || Number.isNaN(jsStart.getTime())) return null;
 
     const get = (name) => {
@@ -54,6 +60,82 @@ function parseFeed(feed, ics) {
   }).filter(Boolean);
 }
 
+async function refreshCalendar(env) {
+  const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+  const previous = previousRaw ? JSON.parse(previousRaw) : null;
+
+  const oldEvents = previous?.events || [];
+  const oldFeeds = previous?.feeds || [];
+
+  const results = [];
+  let successfulUpdates = 0;
+
+  // Kalender bewusst nacheinander abrufen
+  for (const feed of FEEDS) {
+    try {
+      const response = await fetch(feed.url, {
+        headers: {
+          "user-agent": "BSC-Surheim-Kalender/1.0"
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const ics = await response.text();
+      const events = parseFeed(feed, ics);
+
+      results.push({
+        id: feed.id,
+        name: feed.name,
+        color: feed.color,
+        count: events.length,
+        stale: false,
+        events
+      });
+
+      successfulUpdates++;
+
+    } catch (error) {
+      // Bei Fehlern die alten Termine behalten
+      const oldFeed = oldFeeds.find(f => f.id === feed.id);
+      const oldEventsForFeed = oldEvents.filter(e => e.sourceId === feed.id);
+
+      results.push({
+        id: feed.id,
+        name: feed.name,
+        color: feed.color,
+        count: oldEventsForFeed.length,
+        stale: true,
+        events: oldEventsForFeed
+      });
+    }
+
+    // Kleine Pause zwischen den Anfragen
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+
+  const payload = {
+    updatedAt: successfulUpdates > 0
+      ? new Date().toISOString()
+      : previous?.updatedAt || null,
+    attemptedAt: new Date().toISOString(),
+    events: results.flatMap(r => r.events),
+    feeds: results.map(({ events, ...feed }) => feed)
+  };
+
+  // Nur speichern, wenn mindestens ein Kalender erfolgreich geladen wurde
+  if (successfulUpdates > 0 || !previous) {
+    await env.CALENDAR_CACHE.put(
+      CACHE_KEY,
+      JSON.stringify(payload)
+    );
+  }
+
+  return payload;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -69,47 +151,31 @@ export default {
     }
 
     if (url.pathname === "/api/feeds") {
-      return json(FEEDS.map(({ id, name, color }) => ({ id, name, color })));
+      return json(
+        FEEDS.map(({ id, name, color }) => ({ id, name, color }))
+      );
     }
 
     if (url.pathname === "/api/events") {
-      const cache = caches.default;
-      const cacheKey = new Request(new URL("/api/events", url.origin).toString(), request);
-      const cached = await cache.match(cacheKey);
-      if (cached) return cached;
+      let raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
 
-      const results = await Promise.all(FEEDS.map(async (feed) => {
-        try {
-          const response = await fetch(feed.url, {
-            headers: { "user-agent": "BSC-Surheim-Kalender/1.0" },
-            cf: { cacheTtl: 300, cacheEverything: true }
-          });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const ics = await response.text();
-          return { feed, events: parseFeed(feed, ics), error: null };
-        } catch (error) {
-          return { feed, events: [], error: String(error.message || error) };
-        }
-      }));
+      // Einmalige Initialbefüllung beim ersten Aufruf
+      if (!raw) {
+        const payload = await refreshCalendar(env);
+        return json(payload);
+      }
 
-      const payload = {
-        updatedAt: new Date().toISOString(),
-        events: results.flatMap((r) => r.events),
-        feeds: results.map((r) => ({
-          id: r.feed.id,
-          name: r.feed.name,
-          color: r.feed.color,
-          count: r.events.length,
-          error: r.error
-        }))
-      };
-
-      const response = json(payload);
-      ctx.waitUntil(cache.put(cacheKey, response.clone()));
-      return response;
+      return json(JSON.parse(raw));
     }
 
-    if (env.ASSETS) return env.ASSETS.fetch(request);
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+
     return new Response("Not found", { status: 404 });
+  },
+
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(refreshCalendar(env));
   }
 };
