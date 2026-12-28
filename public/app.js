@@ -33,7 +33,78 @@ function dateKey(date) {
 function sameDay(a, b) {
   return dateKey(a) === dateKey(b);
 }
+// =========================================
+// GANZTÄGIGE UND MEHRTÄGIGE TERMINE
+// =========================================
 
+function parseEventDate(value) {
+  if (!value) return null;
+
+  // Reine Datumsangaben ohne Zeitzonenverschiebung
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  return new Date(value);
+}
+
+function getEventStart(e) {
+  return parseEventDate(e.start);
+}
+
+function getEventEnd(e) {
+  const start = getEventStart(e);
+
+  if (!e.end) {
+    const nextDay = new Date(start);
+    nextDay.setDate(nextDay.getDate() + 1);
+    return nextDay;
+  }
+
+  return parseEventDate(e.end);
+}
+
+// Prüfen, ob ein Termin an einem bestimmten Tag stattfindet
+function eventOccursOnDay(e, day) {
+  const start = getEventStart(e);
+
+  if (!start) return false;
+
+  if (!e.allDay) {
+    return sameDay(start, day);
+  }
+
+  const end = getEventEnd(e);
+
+  // iCalendar-Enddatum ist exklusiv
+  return day >= start && day < end;
+}
+
+// Lesbare Anzeige des Datumsbereichs
+function eventDateLabel(e) {
+  const start = getEventStart(e);
+  const end = getEventEnd(e);
+
+  if (!e.allDay) {
+    return fmtDate.format(start);
+  }
+
+  const lastDay = new Date(end);
+  lastDay.setDate(lastDay.getDate() - 1);
+
+  if (sameDay(start, lastDay)) {
+    return fmtDate.format(start);
+  }
+
+  return `${fmtDate.format(start)} bis ${
+    new Intl.DateTimeFormat("de-DE", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric"
+    }).format(lastDay)
+  }`;
+}
 // =========================================
 // HEIMSPIELE ERKENNEN
 // =========================================
