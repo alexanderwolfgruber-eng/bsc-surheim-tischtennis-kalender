@@ -482,8 +482,8 @@ function render() {
   $("notice").hidden = !staleFeeds.length;
 
   $("notice").textContent = staleFeeds.length
-    ? `Einige Kalender konnten nicht aktualisiert werden. Die zuletzt gespeicherten Termine bleiben erhalten: ${staleFeeds.map(f => f.name).join(", ")}.`
-    : "";
+  ? `Einige Kalender konnten nicht aktualisiert werden:\n${staleFeeds.map(f => `${f.name}: ${f.error || "Unbekannter Fehler"}`).join("\n")}\nDie zuletzt gespeicherten Termine bleiben erhalten.`
+  : "";
 }
 
 // =========================================
