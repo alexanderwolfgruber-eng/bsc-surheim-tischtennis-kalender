@@ -675,3 +675,8 @@ h1 {
     flex-direction: column;
   }
 }
+/* Ansichten zuverlässig ein- und ausblenden */
+#calendar-grid[hidden],
+#event-list[hidden] {
+  display: none !important;
+}
