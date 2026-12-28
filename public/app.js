@@ -470,6 +470,7 @@ $("home-only").addEventListener("click", () => {
     : "Nur Heimspiele";
 
   render();
+  updateViewVisibility();
 });
 
 // =========================================
