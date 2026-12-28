@@ -47,7 +47,6 @@ function sameDay(a, b) {
 function parseEventDate(value) {
   if (!value) return null;
 
-  // Reine Datumsangaben ohne Zeitzonenverschiebung
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-").map(Number);
     return new Date(year, month - 1, day);
@@ -95,7 +94,6 @@ function eventOccursOnDay(e, day) {
     return sameDay(start, day);
   }
 
-  // Enddatum bei iCalendar ist exklusiv
   return day >= start && day < end;
 }
 
@@ -131,6 +129,39 @@ function escapeHTML(value) {
     '"': "&quot;",
     "'": "&#39;"
   })[char]);
+}
+
+// =========================================
+// GOOGLE MAPS
+// =========================================
+
+function googleMapsUrl(location) {
+  if (!location || !location.trim()) {
+    return "";
+  }
+
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
+}
+
+function renderMapsLink(location) {
+  if (!location || !location.trim()) {
+    return "";
+  }
+
+  const url = googleMapsUrl(location);
+
+  return `
+    <a
+      class="maps-link"
+      href="${escapeHTML(url)}"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Veranstaltungsort in Google Maps öffnen"
+    >
+      <span class="maps-icon">↗</span>
+      Route öffnen
+    </a>
+  `;
 }
 
 // =========================================
@@ -190,8 +221,6 @@ function visibleEvents() {
       const isSelectedTeam = state.selected.has(e.sourceId);
       const isHomeMatch = !state.homeOnly || isHome(e);
 
-      // Ganztägige Termine berücksichtigen,
-      // die den Monat auch nur teilweise überschneiden.
       const overlapsMonth = e.allDay
         ? start < monthEnd && end > monthStart
         : start >= monthStart && start < monthEnd;
@@ -212,7 +241,8 @@ function renderFilters() {
       data-id="${escapeHTML(feed.id)}"
       style="--team:${escapeHTML(feed.color)}"
     >
-      <span class="swatch"></span>${escapeHTML(feed.name)}
+      <span class="swatch"></span>
+      ${escapeHTML(feed.name)}
     </button>
   `).join("");
 
@@ -233,7 +263,8 @@ function renderFilters() {
     .filter(f => state.selected.has(f.id))
     .map(f => `
       <span class="legend-item" style="--team:${escapeHTML(f.color)}">
-        <i></i>${escapeHTML(f.name)}
+        <i></i>
+        ${escapeHTML(f.name)}
       </span>
     `).join("");
 }
@@ -307,13 +338,17 @@ function renderMonthShortcuts() {
 }
 
 // =========================================
-// TERMIN-KARTEN
+// TERMIN-KARTEN MONATSANSICHT
 // =========================================
 
 function eventChip(e) {
+  const start = getEventStart(e);
+
   const time = e.allDay
     ? "Ganztägig"
-    : fmtTime.format(getEventStart(e));
+    : start
+      ? fmtTime.format(start)
+      : "";
 
   const title = escapeHTML(e.title);
 
@@ -352,8 +387,6 @@ function renderMonth(events) {
     const day = new Date(start);
     day.setDate(start.getDate() + i);
 
-    // Hier werden mehrtägige Termine
-    // an jedem betroffenen Tag angezeigt.
     const dayEvents = events.filter(e =>
       eventOccursOnDay(e, day)
     );
@@ -390,13 +423,18 @@ function renderMonth(events) {
 }
 
 // =========================================
-// LISTENANSICHT
+// LISTENANSICHT – MODERNE TERMIN-KARTEN
 // =========================================
 
 function renderList(events) {
   if (!events.length) {
-    $("event-list").innerHTML =
-      '<div class="empty">Keine Termine in diesem Monat.</div>';
+    $("event-list").innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">📅</div>
+        <strong>Keine Termine gefunden</strong>
+        <span>Für diesen Monat sind aktuell keine Termine vorhanden.</span>
+      </div>
+    `;
   } else {
     let last = "";
 
@@ -414,23 +452,58 @@ function renderList(events) {
         ? `Ganztägig · ${eventDateLabel(e)}`
         : fmtTime.format(d);
 
+      const location = e.location
+        ? `
+          <div class="event-location">
+            <span class="location-icon">📍</span>
+            <span>${escapeHTML(e.location)}</span>
+          </div>
+        `
+        : "";
+
+      const mapsLink = renderMapsLink(e.location);
+
+      const homeBadge = isHome(e)
+        ? `<span class="home-badge">HEIMSPIEL</span>`
+        : "";
+
       return `
         ${heading}
-        <div
-          class="list-event"
+
+        <article
+          class="list-event modern-event-card"
           style="--event-color:${escapeHTML(e.color)}"
         >
+          <div class="event-color-bar"></div>
+
           <div class="details">
-            <strong>${escapeHTML(e.title)}</strong>
-            <small>
-              ${dateText}
-              · ${escapeHTML(e.source)}
-              ${e.location
-                ? " · " + escapeHTML(e.location)
-                : ""}
-            </small>
+            <div class="event-card-top">
+              <div class="event-team">
+                ${escapeHTML(e.source || "BSC Surheim")}
+              </div>
+              ${homeBadge}
+            </div>
+
+            <strong class="event-title">
+              ${escapeHTML(e.title)}
+            </strong>
+
+            <div class="event-meta">
+              <span class="event-date">
+                <span>◷</span>
+                ${escapeHTML(dateText)}
+              </span>
+            </div>
+
+            ${location}
+
+            ${mapsLink ? `
+              <div class="event-card-actions">
+                ${mapsLink}
+              </div>
+            ` : ""}
           </div>
-        </div>
+        </article>
       `;
     }).join("");
   }
@@ -477,13 +550,18 @@ function render() {
     state.view === "list"
   );
 
+  $("home-only").classList.toggle(
+    "active",
+    state.homeOnly
+  );
+
   const staleFeeds = state.feeds.filter(f => f.stale);
 
   $("notice").hidden = !staleFeeds.length;
 
   $("notice").textContent = staleFeeds.length
-  ? `Einige Kalender konnten nicht aktualisiert werden:\n${staleFeeds.map(f => `${f.name}: ${f.error || "Unbekannter Fehler"}`).join("\n")}\nDie zuletzt gespeicherten Termine bleiben erhalten.`
-  : "";
+    ? `Einige Kalender konnten nicht aktualisiert werden:\n${staleFeeds.map(f => `${f.name}: ${f.error || "Unbekannter Fehler"}`).join("\n")}\nDie zuletzt gespeicherten Termine bleiben erhalten.`
+    : "";
 }
 
 // =========================================
@@ -596,11 +674,6 @@ $("all-off").addEventListener("click", () => {
 
 $("home-only").addEventListener("click", () => {
   state.homeOnly = !state.homeOnly;
-
-  $("home-only").classList.toggle(
-    "active",
-    state.homeOnly
-  );
 
   $("home-only").textContent = state.homeOnly
     ? "Alle Spiele anzeigen"
