@@ -40,19 +40,26 @@ function sameDay(a, b) {
 
 function isHome(event) {
   const title = (event.title || "").trim();
+  const location = (event.location || "").trim();
 
-  // Spielbegegnung in Heim- und Auswärtsmannschaft aufteilen
-  const sides = title.split(/\s+(?:vs\.?|gegen)\s+/i);
+  const separators = [
+    /\s+vs\.?\s+/i,
+    /\s+gegen\s+/i,
+    /\s+-\s+/,
+    /\s+:\s+/
+  ];
 
-  if (sides.length >= 2) {
-    // BSC Surheim muss auf der linken Seite stehen
-    return /^BSC\s+Surheim(?:\s+(?:II|III))?\b/i.test(
-      sides[0].trim()
-    );
+  for (const separator of separators) {
+    const sides = title.split(separator);
+
+    if (sides.length >= 2) {
+      const homeTeam = sides[0].trim();
+
+      return /^BSC\s+Surheim(?:\s+(?:II|III|IV|V))?$/i.test(homeTeam);
+    }
   }
 
-  // Ersatzprüfung über den Spielort
-  return /grundschule haslach/i.test(event.location || "");
+  return /grundschule\s+haslach/i.test(location);
 }
 
 // =========================================
@@ -183,7 +190,6 @@ function renderMonth(events) {
   const first = new Date(year, month, 1);
   const start = new Date(year, month, 1);
 
-  // Montag als ersten Wochentag verwenden
   const mondayOffset = (first.getDay() + 6) % 7;
   start.setDate(1 - mondayOffset);
 
@@ -294,7 +300,6 @@ function render() {
     state.view === "list"
   );
 
-  // Vorübergehend nicht aktualisierte Kalender anzeigen
   const staleFeeds = state.feeds.filter(f => f.stale);
 
   $("notice").hidden = !staleFeeds.length;
@@ -407,7 +412,10 @@ $("all-off").addEventListener("click", () => {
   render();
 });
 
-// Nur Heimspiele
+// =========================================
+// NUR HEIMSPIELE
+// =========================================
+
 $("home-only").addEventListener("click", () => {
   state.homeOnly = !state.homeOnly;
 
@@ -416,10 +424,17 @@ $("home-only").addEventListener("click", () => {
     state.homeOnly
   );
 
+  $("home-only").textContent = state.homeOnly
+    ? "Alle Spiele anzeigen"
+    : "Nur Heimspiele";
+
   render();
 });
 
-// Aktualisieren
+// =========================================
+// AKTUALISIEREN
+// =========================================
+
 $("refresh").addEventListener("click", load);
 
 // =========================================
