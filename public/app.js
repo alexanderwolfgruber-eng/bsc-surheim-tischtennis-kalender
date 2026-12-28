@@ -66,14 +66,24 @@ function isHome(event) {
 // SICHTBARE TERMINE
 // =========================================
 
+
 function visibleEvents() {
   return state.events
-    .filter(e =>
-      state.selected.has(e.sourceId) &&
-      (!state.homeOnly || isHome(e))
-    )
+    .filter(e => {
+      const eventDate = new Date(e.start);
+
+      const isSelectedTeam = state.selected.has(e.sourceId);
+      const isHomeMatch = !state.homeOnly || isHome(e);
+
+      const isCurrentMonth =
+        eventDate.getFullYear() === state.date.getFullYear() &&
+        eventDate.getMonth() === state.date.getMonth();
+
+      return isSelectedTeam && isHomeMatch && isCurrentMonth;
+    })
     .sort((a, b) => new Date(a.start) - new Date(b.start));
 }
+
 
 // =========================================
 // MANNSCHAFTSFILTER
