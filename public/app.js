@@ -136,24 +136,37 @@ function isHome(event) {
 // =========================================
 // SICHTBARE TERMINE
 // =========================================
-
 function visibleEvents() {
+  const monthStart = new Date(
+    state.date.getFullYear(),
+    state.date.getMonth(),
+    1
+  );
+
+  const monthEnd = new Date(
+    state.date.getFullYear(),
+    state.date.getMonth() + 1,
+    1
+  );
+
   return state.events
     .filter(e => {
-      const eventDate = new Date(e.start);
+      const start = getEventStart(e);
+      const end = getEventEnd(e);
+
+      if (!start) return false;
 
       const isSelectedTeam = state.selected.has(e.sourceId);
       const isHomeMatch = !state.homeOnly || isHome(e);
 
-      const isCurrentMonth =
-        eventDate.getFullYear() === state.date.getFullYear() &&
-        eventDate.getMonth() === state.date.getMonth();
+      const overlapsMonth = e.allDay
+        ? start < monthEnd && end > monthStart
+        : start >= monthStart && start < monthEnd;
 
-      return isSelectedTeam && isHomeMatch && isCurrentMonth;
+      return isSelectedTeam && isHomeMatch && overlapsMonth;
     })
-    .sort((a, b) => new Date(a.start) - new Date(b.start));
+    .sort((a, b) => getEventStart(a) - getEventStart(b));
 }
-
 // =========================================
 // MANNSCHAFTSFILTER
 // =========================================
