@@ -26,6 +26,16 @@ const fmtTime = new Intl.DateTimeFormat("de-DE", {
   minute: "2-digit"
 });
 
+const fmtShortDate = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric"
+});
+
+// =========================================
+// DATUMSFUNKTIONEN
+// =========================================
+
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -33,9 +43,6 @@ function dateKey(date) {
 function sameDay(a, b) {
   return dateKey(a) === dateKey(b);
 }
-// =========================================
-// GANZTÄGIGE UND MEHRTÄGIGE TERMINE
-// =========================================
 
 function parseEventDate(value) {
   if (!value) return null;
@@ -56,6 +63,8 @@ function getEventStart(e) {
 function getEventEnd(e) {
   const start = getEventStart(e);
 
+  if (!start) return null;
+
   if (!e.end) {
     const nextDay = new Date(start);
     nextDay.setDate(nextDay.getDate() + 1);
@@ -65,11 +74,16 @@ function getEventEnd(e) {
   return parseEventDate(e.end);
 }
 
-// Prüfen, ob ein Termin an einem bestimmten Tag stattfindet
+// =========================================
+// GANZTÄGIGE UND MEHRTÄGIGE TERMINE
+// =========================================
+
 function eventOccursOnDay(e, day) {
   const start = getEventStart(e);
 
-  if (!start) return false;
+  if (!start || Number.isNaN(start.getTime())) {
+    return false;
+  }
 
   if (!e.allDay) {
     return sameDay(start, day);
@@ -77,16 +91,21 @@ function eventOccursOnDay(e, day) {
 
   const end = getEventEnd(e);
 
-  // iCalendar-Enddatum ist exklusiv
+  if (!end || Number.isNaN(end.getTime())) {
+    return sameDay(start, day);
+  }
+
+  // Enddatum bei iCalendar ist exklusiv
   return day >= start && day < end;
 }
 
-// Lesbare Anzeige des Datumsbereichs
 function eventDateLabel(e) {
   const start = getEventStart(e);
   const end = getEventEnd(e);
 
-  if (!e.allDay) {
+  if (!start) return "";
+
+  if (!e.allDay || !end) {
     return fmtDate.format(start);
   }
 
@@ -97,14 +116,23 @@ function eventDateLabel(e) {
     return fmtDate.format(start);
   }
 
-  return `${fmtDate.format(start)} bis ${
-    new Intl.DateTimeFormat("de-DE", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric"
-    }).format(lastDay)
-  }`;
+  return `${fmtDate.format(start)} bis ${fmtShortDate.format(lastDay)}`;
 }
+
+// =========================================
+// HTML SICHER AUSGEBEN
+// =========================================
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 // =========================================
 // HEIMSPIELE ERKENNEN
 // =========================================
@@ -136,6 +164,7 @@ function isHome(event) {
 // =========================================
 // SICHTBARE TERMINE
 // =========================================
+
 function visibleEvents() {
   const monthStart = new Date(
     state.date.getFullYear(),
@@ -154,11 +183,15 @@ function visibleEvents() {
       const start = getEventStart(e);
       const end = getEventEnd(e);
 
-      if (!start) return false;
+      if (!start || Number.isNaN(start.getTime())) {
+        return false;
+      }
 
       const isSelectedTeam = state.selected.has(e.sourceId);
       const isHomeMatch = !state.homeOnly || isHome(e);
 
+      // Ganztägige Termine berücksichtigen,
+      // die den Monat auch nur teilweise überschneiden.
       const overlapsMonth = e.allDay
         ? start < monthEnd && end > monthStart
         : start >= monthStart && start < monthEnd;
@@ -167,6 +200,7 @@ function visibleEvents() {
     })
     .sort((a, b) => getEventStart(a) - getEventStart(b));
 }
+
 // =========================================
 // MANNSCHAFTSFILTER
 // =========================================
@@ -175,10 +209,10 @@ function renderFilters() {
   $("team-filters").innerHTML = state.feeds.map(feed => `
     <button
       class="team-chip ${state.selected.has(feed.id) ? "" : "off"}"
-      data-id="${feed.id}"
-      style="--team:${feed.color}"
+      data-id="${escapeHTML(feed.id)}"
+      style="--team:${escapeHTML(feed.color)}"
     >
-      <span class="swatch"></span>${feed.name}
+      <span class="swatch"></span>${escapeHTML(feed.name)}
     </button>
   `).join("");
 
@@ -198,11 +232,16 @@ function renderFilters() {
   $("legend").innerHTML = state.feeds
     .filter(f => state.selected.has(f.id))
     .map(f => `
-      <span class="legend-item" style="--team:${f.color}">
-        <i></i>${f.name}
+      <span class="legend-item" style="--team:${escapeHTML(f.color)}">
+        <i></i>${escapeHTML(f.name)}
       </span>
     `).join("");
 }
+
+// =========================================
+// ANSICHTSSTEUERUNG
+// =========================================
+
 function updateViewVisibility() {
   const isMonth = state.view === "month";
 
@@ -224,6 +263,7 @@ function updateViewVisibility() {
     "important"
   );
 }
+
 // =========================================
 // MONATSNAVIGATION
 // =========================================
@@ -253,11 +293,11 @@ function renderMonthShortcuts() {
 
   $("month-shortcuts").innerHTML = months.join("");
 
-  $("month-shortcuts").querySelectorAll("button").forEach(b => {
-    b.addEventListener("click", () => {
+  $("month-shortcuts").querySelectorAll("button").forEach(button => {
+    button.addEventListener("click", () => {
       state.date = new Date(
         state.date.getFullYear(),
-        state.date.getMonth() + Number(b.dataset.offset),
+        state.date.getMonth() + Number(button.dataset.offset),
         1
       );
 
@@ -272,18 +312,16 @@ function renderMonthShortcuts() {
 
 function eventChip(e) {
   const time = e.allDay
-    ? ""
-    : fmtTime.format(new Date(e.start));
+    ? "Ganztägig"
+    : fmtTime.format(getEventStart(e));
 
-  const title = e.title
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const title = escapeHTML(e.title);
 
   return `
     <div
       class="event"
       title="${title}"
-      style="--event-color:${e.color}"
+      style="--event-color:${escapeHTML(e.color)}"
     >
       ${title}
       <span class="event-time">${time}</span>
@@ -308,14 +346,16 @@ function renderMonth(events) {
   const today = new Date();
 
   const html = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-    .map(d => `<div class="weekday">${d}</div>`);
+    .map(day => `<div class="weekday">${day}</div>`);
 
   for (let i = 0; i < 42; i++) {
     const day = new Date(start);
     day.setDate(start.getDate() + i);
 
+    // Hier werden mehrtägige Termine
+    // an jedem betroffenen Tag angezeigt.
     const dayEvents = events.filter(e =>
-  eventOccursOnDay(e, day)
+      eventOccursOnDay(e, day)
     );
 
     const classes = [
@@ -337,12 +377,15 @@ function renderMonth(events) {
 
   $("calendar-grid").innerHTML = html.join("");
 
-  // Kalender anzeigen
   $("calendar-grid").style.removeProperty("display");
   $("calendar-grid").hidden = false;
 
-  // Liste ausblenden
-  $("event-list").style.setProperty("display", "none", "important");
+  $("event-list").style.setProperty(
+    "display",
+    "none",
+    "important"
+  );
+
   $("event-list").hidden = true;
 }
 
@@ -358,7 +401,7 @@ function renderList(events) {
     let last = "";
 
     $("event-list").innerHTML = events.map(e => {
-      const d = new Date(e.start);
+      const d = getEventStart(e);
       const key = dateKey(d);
 
       const heading = key !== last
@@ -367,20 +410,24 @@ function renderList(events) {
 
       last = key;
 
+      const dateText = e.allDay
+        ? `Ganztägig · ${eventDateLabel(e)}`
+        : fmtTime.format(d);
+
       return `
         ${heading}
         <div
           class="list-event"
-          style="--event-color:${e.color}"
+          style="--event-color:${escapeHTML(e.color)}"
         >
           <div class="details">
-            <strong>${e.title}</strong>
+            <strong>${escapeHTML(e.title)}</strong>
             <small>
-              ${e.allDay
-  ? `Ganztägig · ${eventDateLabel(e)}`
-  : fmtTime.format(d)}
-              · ${e.source}
-              ${e.location ? " · " + e.location : ""}
+              ${dateText}
+              · ${escapeHTML(e.source)}
+              ${e.location
+                ? " · " + escapeHTML(e.location)
+                : ""}
             </small>
           </div>
         </div>
@@ -388,11 +435,14 @@ function renderList(events) {
     }).join("");
   }
 
-  // Kalender vollständig ausblenden
-  $("calendar-grid").style.setProperty("display", "none", "important");
+  $("calendar-grid").style.setProperty(
+    "display",
+    "none",
+    "important"
+  );
+
   $("calendar-grid").hidden = true;
 
-  // Liste anzeigen
   $("event-list").style.removeProperty("display");
   $("event-list").hidden = false;
 }
@@ -456,7 +506,7 @@ async function load() {
     state.feeds = data.feeds || [];
 
     if (!state.selected.size) {
-      state.feeds.forEach(f => state.selected.add(f.id));
+      state.feeds.forEach(feed => state.selected.add(feed.id));
     }
 
     renderFilters();
@@ -472,6 +522,7 @@ async function load() {
 
   } catch (error) {
     $("notice").hidden = false;
+
     $("notice").textContent =
       `Kalender konnten nicht geladen werden: ${error.message}`;
 
@@ -526,7 +577,7 @@ $("list-view").addEventListener("click", () => {
 });
 
 $("all-on").addEventListener("click", () => {
-  state.feeds.forEach(f => state.selected.add(f.id));
+  state.feeds.forEach(feed => state.selected.add(feed.id));
 
   renderFilters();
   render();
