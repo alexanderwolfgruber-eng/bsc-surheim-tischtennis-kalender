@@ -450,3 +450,9 @@ $("refresh").addEventListener("click", load);
 // =========================================
 
 load();
+
+/* Kalender- und Listenansicht zuverlässig umschalten */
+#calendar-grid[hidden],
+#event-list[hidden] {
+  display: none !important;
+}
