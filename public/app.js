@@ -232,7 +232,13 @@ function renderMonth(events) {
   }
 
   $("calendar-grid").innerHTML = html.join("");
+
+  // Kalender anzeigen
+  $("calendar-grid").style.removeProperty("display");
   $("calendar-grid").hidden = false;
+
+  // Liste ausblenden
+  $("event-list").style.setProperty("display", "none", "important");
   $("event-list").hidden = true;
 }
 
@@ -276,7 +282,12 @@ function renderList(events) {
     }).join("");
   }
 
+  // Kalender vollständig ausblenden
+  $("calendar-grid").style.setProperty("display", "none", "important");
   $("calendar-grid").hidden = true;
+
+  // Liste anzeigen
+  $("event-list").style.removeProperty("display");
   $("event-list").hidden = false;
 }
 
@@ -294,9 +305,11 @@ function render() {
   $("event-count").textContent =
     `${events.length} Begegnungen und Termine`;
 
-  state.view === "month"
-    ? renderMonth(events)
-    : renderList(events);
+  if (state.view === "month") {
+    renderMonth(events);
+  } else {
+    renderList(events);
+  }
 
   $("month-view").classList.toggle(
     "active",
