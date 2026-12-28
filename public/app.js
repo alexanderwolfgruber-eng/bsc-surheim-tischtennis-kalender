@@ -132,6 +132,22 @@ function escapeHTML(value) {
 }
 
 // =========================================
+// MYTISCHTENNIS ERKENNUNG
+// =========================================
+
+function isMyTischtennisEvent(event) {
+  const feed = state.feeds.find(
+    f => f.id === event.sourceId
+  );
+
+  const source = `${event.source || ""} ${feed?.name || ""} ${feed?.id || ""}`
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß]/g, "");
+
+  return source.includes("mytischtennis");
+}
+
+// =========================================
 // GOOGLE MAPS
 // =========================================
 
@@ -193,17 +209,17 @@ function isHome(event) {
 }
 
 function getMatchBadge(event) {
-  if (isHome(event)) {
-    return `
-      <span class="match-badge home-badge">
-        HEIMSPIEL
-      </span>
-    `;
+  if (!isMyTischtennisEvent(event)) {
+    return "";
   }
 
+  const label = isHome(event)
+    ? "HEIMSPIEL"
+    : "AUSWÄRTSSPIEL";
+
   return `
-    <span class="match-badge away-badge">
-      AUSWÄRTSSPIEL
+    <span class="match-badge home-badge">
+      ${label}
     </span>
   `;
 }
@@ -302,7 +318,10 @@ function visibleEvents() {
       }
 
       const isSelectedTeam = state.selected.has(e.sourceId);
-      const isHomeMatch = !state.homeOnly || isHome(e);
+      const isHomeMatch =
+        !state.homeOnly ||
+        !isMyTischtennisEvent(e) ||
+        isHome(e);
 
       const overlapsMonth = e.allDay
         ? start < monthEnd && end > monthStart
@@ -540,6 +559,9 @@ function renderList(events) {
         ? `Ganztägig · ${eventDateLabel(e)}`
         : fmtTime.format(d);
 
+      const isMyTischtennis = isMyTischtennisEvent(e);
+      const home = isMyTischtennis && isHome(e);
+
       const location = e.location
         ? `
           <div class="event-location">
@@ -549,7 +571,10 @@ function renderList(events) {
         `
         : "";
 
-      const mapsLink = renderMapsLink(e.location);
+      // Maps ausschließlich bei MyTischtennis-Auswärtsspielen
+      const mapsLink = isMyTischtennis && !home
+        ? renderMapsLink(e.location)
+        : "";
 
       const matchBadge = getMatchBadge(e);
 
