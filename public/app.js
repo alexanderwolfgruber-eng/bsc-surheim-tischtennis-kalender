@@ -119,7 +119,27 @@ function renderFilters() {
       </span>
     `).join("");
 }
+function updateViewVisibility() {
+  const isMonth = state.view === "month";
 
+  const calendarGrid = $("calendar-grid");
+  const eventList = $("event-list");
+
+  calendarGrid.hidden = !isMonth;
+  eventList.hidden = isMonth;
+
+  calendarGrid.style.setProperty(
+    "display",
+    isMonth ? "grid" : "none",
+    "important"
+  );
+
+  eventList.style.setProperty(
+    "display",
+    isMonth ? "none" : "grid",
+    "important"
+  );
+}
 // =========================================
 // MONATSNAVIGATION
 // =========================================
