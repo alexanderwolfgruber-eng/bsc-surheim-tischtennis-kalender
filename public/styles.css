@@ -19,7 +19,6 @@
   --navy-light: #e9eef6;
   --accent: #263f66;
 
-  /* Mannschaftsfarben bleiben erhalten */
   --green: #22c55e;
   --yellow: #facc15;
   --purple: #a855f7;
@@ -55,8 +54,13 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .35;
 }
 
 /* =========================================
@@ -80,7 +84,7 @@ button:hover {
 }
 
 /* =========================================
-   KOPFBEREICH – DUNKELBLAU
+   KOPFBEREICH
    ========================================= */
 
 .heading {
@@ -136,10 +140,6 @@ h1 {
   font-size: 14px;
 }
 
-.footer {
-  color: var(--muted);
-}
-
 /* =========================================
    ANSICHTSUMSCHALTER
    ========================================= */
@@ -179,54 +179,76 @@ h1 {
 
 .toolbar {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  flex-direction: column;
   gap: 18px;
   padding: 23px 0;
   border-bottom: 1px solid var(--line);
 }
 
-.filters,
-.team-filters,
-.month-controls,
-.month-shortcuts,
-.legend {
+.filter-groups {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+}
+
+.filter-heading {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.group-filters {
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
 }
 
-.filters {
-  flex: 1;
-}
-
-.filters button,
-.team-chip {
-  padding: 9px 13px;
+.group-chip {
+  min-width: 100px;
+  padding: 10px 20px;
   border: 1px solid #dce3ec;
   border-radius: 8px;
-  background: white;
+  background: #f8fafc;
   color: #35445a;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 800;
 }
 
-.filters button:hover,
-.team-chip:hover {
+.group-chip:hover:not(:disabled) {
   background: var(--navy-light);
   border-color: #9eafc6;
-  color: var(--navy);
 }
 
-.filters button.active {
+.group-chip.active {
   background: var(--navy);
   color: white;
   border-color: var(--navy);
+  box-shadow: 0 3px 8px rgba(23,43,77,.15);
+}
+
+.filter-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+}
+
+.filter-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
 }
 
 .team-filters {
-  padding: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
   background: var(--panel-soft);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -237,7 +259,17 @@ h1 {
   align-items: center;
   gap: 7px;
   padding: 8px 11px;
+  border: 1px solid #dce3ec;
+  border-radius: 8px;
   background: white;
+  color: #35445a;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.team-chip:hover {
+  background: var(--navy-light);
+  border-color: #9eafc6;
 }
 
 .team-chip .swatch {
@@ -253,6 +285,35 @@ h1 {
   background: transparent;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filters button {
+  padding: 9px 13px;
+  border: 1px solid #dce3ec;
+  border-radius: 8px;
+  background: white;
+  color: #35445a;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.filters button:hover {
+  background: var(--navy-light);
+  border-color: #9eafc6;
+  color: var(--navy);
+}
+
+.filters button.active {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+}
+
 /* =========================================
    MONATSNAVIGATION
    ========================================= */
@@ -265,8 +326,12 @@ h1 {
   padding: 23px 0 19px;
 }
 
-.month-controls {
-  gap: 9px;
+.month-controls,
+.month-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .month-controls strong {
@@ -330,6 +395,9 @@ h1 {
    ========================================= */
 
 .legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 17px;
   padding: 0 3px 17px;
   color: #53647b;
@@ -402,7 +470,7 @@ h1 {
 }
 
 /* =========================================
-   TERMINE
+   TERMINE IM KALENDER
    ========================================= */
 
 .event {
@@ -460,6 +528,7 @@ h1 {
   background: #fff9e9;
   color: #755716;
   font-size: 13px;
+  white-space: pre-line;
 }
 
 /* =========================================
@@ -476,6 +545,11 @@ h1 {
   color: var(--navy);
   font-size: 14px;
   font-weight: 850;
+  text-transform: capitalize;
+}
+
+.list-day:first-child {
+  margin-top: 4px;
 }
 
 .list-event {
@@ -497,25 +571,172 @@ h1 {
 
 .list-event .details {
   min-width: 0;
+  flex: 1;
 }
 
-.list-event strong {
-  display: block;
-  margin-bottom: 3px;
-  color: #17243a;
-  font-size: 14px;
+/* =========================================
+   MODERNE TERMIN-KARTEN
+   ========================================= */
+
+.modern-event-card {
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #e5eaf1;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  box-shadow: 0 3px 12px rgba(23, 43, 77, 0.045);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.list-event small {
+.modern-event-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 20px rgba(23, 43, 77, 0.09);
+}
+
+.event-color-bar {
+  width: 5px;
+  flex-shrink: 0;
+  background: var(--event-color, #172b4d);
+}
+
+.modern-event-card .details {
+  min-width: 0;
+  flex: 1;
+  padding: 15px 17px;
+}
+
+.event-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.event-team {
   color: #64748b;
   font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
+.home-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #e8eef8;
+  color: #172b4d;
+  border-radius: 5px;
+  padding: 4px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.event-title {
+  display: block;
+  color: #111827;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 9px;
+}
+
+.event-date {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.event-date span {
+  color: #172b4d;
+  margin-right: 4px;
+}
+
+.event-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.location-icon {
+  flex-shrink: 0;
+}
+
+.event-card-actions {
+  display: flex;
+  margin-top: 12px;
+}
+
+.maps-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #172b4d;
+  color: #ffffff !important;
+  text-decoration: none !important;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.maps-link:hover {
+  background: #263f66;
+  transform: translateY(-1px);
+}
+
+.maps-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+/* =========================================
+   LEERE TERMINLISTE
+   ========================================= */
+
 .empty {
-  grid-column: 1 / -1;
-  padding: 35px 20px;
-  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 40px 20px;
   text-align: center;
+  background: #ffffff;
+  border: 1px solid #e5eaf1;
+  border-radius: 12px;
+  color: #64748b;
+}
+
+.empty-icon {
+  font-size: 30px;
+}
+
+.empty strong {
+  color: #172b4d;
+  font-size: 16px;
+}
+
+.empty span {
+  font-size: 13px;
 }
 
 /* =========================================
@@ -530,6 +751,7 @@ h1 {
   margin-top: 21px;
   padding-top: 15px;
   border-top: 1px solid var(--line);
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -547,7 +769,9 @@ h1 {
   color: white;
 }
 
-/* Ansichten zuverlässig ein- und ausblenden */
+/* =========================================
+   ANSICHTEN ZUVERLÄSSIG EIN-/AUSBLENDEN
+   ========================================= */
 
 #calendar-grid[hidden],
 #event-list[hidden] {
@@ -570,15 +794,6 @@ h1 {
   .heading {
     margin: -20px -20px 0;
     padding: 24px 20px;
-  }
-
-  .toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .team-filters {
-    width: 100%;
   }
 
   .monthbar {
@@ -647,16 +862,23 @@ h1 {
 
   .toolbar {
     padding: 15px 0;
+    gap: 14px;
   }
 
-  .filters {
-    width: 100%;
+  .group-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
 
-  .filters button {
-    padding: 8px 9px;
-    font-size: 11px;
+  .group-chip {
+    min-width: 0;
+    padding: 10px 5px;
+    font-size: 12px;
+  }
+
+  .filter-divider {
+    margin: 1px 0;
   }
 
   .team-filters {
@@ -666,6 +888,16 @@ h1 {
 
   .team-chip {
     padding: 7px 8px;
+    font-size: 11px;
+  }
+
+  .filters {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .filters button {
+    padding: 8px 9px;
     font-size: 11px;
   }
 
@@ -742,217 +974,35 @@ h1 {
     font-size: 11px;
   }
 
+  .modern-event-card {
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+
+  .modern-event-card .details {
+    padding: 13px 12px;
+  }
+
+  .event-title {
+    font-size: 14px;
+  }
+
+  .event-team {
+    font-size: 10px;
+  }
+
+  .event-location {
+    font-size: 12px;
+  }
+
+  .maps-link {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+  }
+
   .footer {
     align-items: flex-start;
     flex-direction: column;
   }
-   
-/* =========================================
-   MODERNE TERMIN-KARTEN
-   ========================================= */
-
-.modern-event-card {
-    display: flex;
-    position: relative;
-    overflow: hidden;
-    background: #ffffff;
-    border: 1px solid #e5eaf1;
-    border-radius: 12px;
-    margin-bottom: 12px;
-    box-shadow: 0 3px 12px rgba(23, 43, 77, 0.045);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.modern-event-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 7px 20px rgba(23, 43, 77, 0.09);
-}
-
-.event-color-bar {
-    width: 5px;
-    flex-shrink: 0;
-    background: var(--event-color, #172b4d);
-}
-
-.modern-event-card .details {
-    min-width: 0;
-    flex: 1;
-    padding: 15px 17px;
-}
-
-.event-card-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 7px;
-}
-
-.event-team {
-    color: #64748b;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
-
-.home-badge {
-    display: inline-flex;
-    align-items: center;
-    background: #e8eef8;
-    color: #172b4d;
-    border-radius: 5px;
-    padding: 4px 7px;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-}
-
-.event-title {
-    display: block;
-    color: #111827;
-    font-size: 16px;
-    line-height: 1.45;
-    font-weight: 750;
-    overflow-wrap: anywhere;
-}
-
-.event-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 9px;
-}
-
-.event-date {
-    color: #475569;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.event-date span {
-    color: #172b4d;
-    margin-right: 4px;
-}
-
-.event-location {
-    display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    margin-top: 9px;
-    color: #64748b;
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.location-icon {
-    flex-shrink: 0;
-}
-
-.event-card-actions {
-    display: flex;
-    margin-top: 12px;
-}
-
-.maps-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 8px 12px;
-    border-radius: 7px;
-    background: #172b4d;
-    color: #ffffff !important;
-    text-decoration: none !important;
-    font-size: 12px;
-    font-weight: 700;
-    transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.maps-link:hover {
-    background: #263f66;
-    transform: translateY(-1px);
-}
-
-.maps-icon {
-    font-size: 15px;
-    line-height: 1;
-}
-
-.list-day {
-    color: #172b4d;
-    font-size: 14px;
-    font-weight: 800;
-    margin: 20px 0 10px;
-    text-transform: capitalize;
-}
-
-.list-day:first-child {
-    margin-top: 4px;
-}
-
-/* =========================================
-   LEERE TERMINLISTE
-   ========================================= */
-
-.empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 40px 20px;
-    text-align: center;
-    background: #ffffff;
-    border: 1px solid #e5eaf1;
-    border-radius: 12px;
-    color: #64748b;
-}
-
-.empty-icon {
-    font-size: 30px;
-}
-
-.empty strong {
-    color: #172b4d;
-    font-size: 16px;
-}
-
-.empty span {
-    font-size: 13px;
-}
-
-/* =========================================
-   MOBILE OPTIMIERUNG
-   ========================================= */
-
-@media (max-width: 600px) {
-    .modern-event-card {
-        border-radius: 10px;
-        margin-bottom: 10px;
-    }
-
-    .modern-event-card .details {
-        padding: 13px 12px;
-    }
-
-    .event-title {
-        font-size: 14px;
-    }
-
-    .event-team {
-        font-size: 10px;
-    }
-
-    .event-location {
-        font-size: 12px;
-    }
-
-    .maps-link {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 10px 12px;
-    }
 }
