@@ -165,7 +165,7 @@ function renderMapsLink(location) {
 }
 
 // =========================================
-// HEIMSPIELE ERKENNEN
+// HEIM- UND AUSWÄRTSSPIELE
 // =========================================
 
 function isHome(event) {
@@ -175,7 +175,7 @@ function isHome(event) {
   const separators = [
     /\s+vs\.?\s+/i,
     /\s+gegen\s+/i,
-    /\s+-\s+/i,
+    /\s+-\s+/,
     /\s+:\s+/
   ];
 
@@ -190,6 +190,22 @@ function isHome(event) {
   }
 
   return /grundschule\s+haslach/i.test(location);
+}
+
+function getMatchBadge(event) {
+  if (isHome(event)) {
+    return `
+      <span class="match-badge home-badge">
+        HEIMSPIEL
+      </span>
+    `;
+  }
+
+  return `
+    <span class="match-badge away-badge">
+      AUSWÄRTSSPIEL
+    </span>
+  `;
 }
 
 // =========================================
@@ -535,9 +551,7 @@ function renderList(events) {
 
       const mapsLink = renderMapsLink(e.location);
 
-      const homeBadge = isHome(e)
-        ? `<span class="home-badge">HEIMSPIEL</span>`
-        : "";
+      const matchBadge = getMatchBadge(e);
 
       return `
         ${heading}
@@ -549,11 +563,13 @@ function renderList(events) {
           <div class="event-color-bar"></div>
 
           <div class="details">
+
             <div class="event-card-top">
               <div class="event-team">
                 ${escapeHTML(e.source || "BSC Surheim")}
               </div>
-              ${homeBadge}
+
+              ${matchBadge}
             </div>
 
             <strong class="event-title">
@@ -574,6 +590,7 @@ function renderList(events) {
                 ${mapsLink}
               </div>
             ` : ""}
+
           </div>
         </article>
       `;
@@ -785,7 +802,6 @@ $("all-off").addEventListener("click", () => {
 
 $("home-only").addEventListener("click", () => {
   state.homeOnly = !state.homeOnly;
-
   render();
 });
 
