@@ -1139,3 +1139,218 @@ h1 {
     font-size: 9px;
   }
 }
+
+/* =========================================
+   DRUCKANSICHT – TERMINLISTE
+   ========================================= */
+
+.print-header {
+  display: none;
+}
+
+.print-button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+@media print {
+
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    width: 100%;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    color: #172033 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #appointments-page,
+  #appointments-page * {
+    visibility: visible !important;
+  }
+
+  #appointments-page {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  .shell,
+  .calendar {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  .heading,
+  .bottom-nav,
+  .toolbar,
+  .footer,
+  .error-details,
+  #event-count,
+  #updated,
+  #refresh,
+  #info-button,
+  #error-details,
+  .print-button,
+  .event-card-actions {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .print-header {
+    display: block !important;
+    visibility: visible !important;
+    margin: 0 0 18px !important;
+    padding: 0 0 12px !important;
+    border-bottom: 2px solid #172b4d !important;
+  }
+
+  .print-header h1 {
+    display: block !important;
+    margin: 0 0 5px !important;
+    color: #172b4d !important;
+    font-size: 21px !important;
+    font-weight: 800 !important;
+  }
+
+  .print-header p {
+    margin: 4px 0 !important;
+    color: #4b5563 !important;
+    font-size: 10px !important;
+  }
+
+  .print-header .print-filters {
+    margin-top: 8px !important;
+    line-height: 1.5 !important;
+  }
+
+  .page {
+    padding: 0 !important;
+  }
+
+  .appointments-heading {
+    margin: 0 0 10px !important;
+  }
+
+  .appointments-heading h2 {
+    color: #172b4d !important;
+    font-size: 14px !important;
+  }
+
+  #appointments-description {
+    color: #4b5563 !important;
+    font-size: 10px !important;
+  }
+
+  #appointments-list {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .list-day {
+    margin: 14px 0 6px !important;
+    padding-bottom: 3px !important;
+    border-bottom: 1px solid #d7dce5 !important;
+    color: #172b4d !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .modern-event-card {
+    display: flex !important;
+    width: 100% !important;
+    margin: 0 0 7px !important;
+    overflow: visible !important;
+    border: 1px solid #d9dee7 !important;
+    border-radius: 5px !important;
+    background: white !important;
+    color: #172033 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .event-color-bar {
+    display: block !important;
+    width: 4px !important;
+    min-width: 4px !important;
+    background: var(--event-color) !important;
+  }
+
+  .modern-event-card .details {
+    padding: 8px 10px !important;
+  }
+
+  .event-card-top {
+    margin-bottom: 3px !important;
+  }
+
+  .event-team {
+    color: #596579 !important;
+    font-size: 9px !important;
+  }
+
+  .event-title {
+    color: #172033 !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+  }
+
+  .event-meta {
+    margin-top: 4px !important;
+  }
+
+  .event-date {
+    color: #46546a !important;
+    font-size: 10px !important;
+  }
+
+  .event-location {
+    display: flex !important;
+    margin-top: 4px !important;
+    color: #596579 !important;
+    font-size: 10px !important;
+  }
+
+  .match-badge,
+  .home-badge {
+    border: 1px solid #d7dfeb !important;
+    background: #edf1f7 !important;
+    color: #172b4d !important;
+    font-size: 8px !important;
+  }
+
+  .empty {
+    border: 1px solid #d9dee7 !important;
+    background: white !important;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}
