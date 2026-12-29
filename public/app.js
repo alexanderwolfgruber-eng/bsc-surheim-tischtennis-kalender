@@ -334,6 +334,18 @@ function getUpcomingMyTischtennisEvents() {
   );
 }
 
+/* NEU: ALLE VERGANGENEN TISCHTENNISSPIELE */
+
+function getPastMyTischtennisEvents() {
+  return sortEvents(
+    state.events.filter(e =>
+      isPast(e) &&
+      isMyTischtennisEvent(e)
+    ),
+    true
+  );
+}
+
 function getUpcomingEvents() {
   return sortEvents(
     state.events.filter(e =>
@@ -672,10 +684,10 @@ function renderWeekOverview() {
 
 function renderOverview() {
   const allUpcoming = getUpcomingMyTischtennisEvents();
-  const weekEvents = getWeekEvents();
+  const allPast = getPastMyTischtennisEvents();
 
   $("total-upcoming").textContent = allUpcoming.length;
-  $("total-week").textContent = weekEvents.length;
+  $("total-week").textContent = allPast.length;
 
   renderNextHomeMatch();
   renderWeekOverview();
@@ -697,6 +709,8 @@ $("stat-upcoming").addEventListener("click", () => {
   setPage("appointments");
 });
 
+/* NEU: KLICK AUF VERGANGENE SPIELE */
+
 $("stat-week").addEventListener("click", () => {
   state.selected = new Set(
     state.feeds
@@ -705,7 +719,7 @@ $("stat-week").addEventListener("click", () => {
   );
 
   state.homeOnly = false;
-  state.appointmentFilter = "upcoming";
+  state.appointmentFilter = "past";
 
   renderFilters();
   renderAppointmentFilter();
