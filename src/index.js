@@ -58,18 +58,11 @@ const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
 
 const REFRESH_INTERVAL = 60 * 60 * 1000;
-
-// Ergebnisse höchstens alle 6 Stunden abrufen
 const MATCH_RESULTS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
-// Wartezeit zwischen einzelnen Kalenderabrufen
 const REQUEST_DELAY = 5000;
-
-// Standardwartezeit nach HTTP 429
 const RATE_LIMIT_DELAY = 30 * 60 * 1000;
-
-// Maximale Dauer einer Aktualisierungssperre
-const LOCK_DURATION = 15 *  60;
+const LOCK_DURATION = 15 * 60;
 
 const RESULTS_URL =
   "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/spielplan";
@@ -83,7 +76,7 @@ const json = (data, status = 200) =>
     headers: {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": "*",
-      "cache-control": "public, max-age=60"
+      "cache-control": "no-store"
     }
   });
 
@@ -148,15 +141,12 @@ function parseFeed(feed, ics) {
       source: feed.name,
       provider: feed.provider,
       color: feed.color,
-
       title: event.summary || "Termin",
       description: event.description || "",
       location: event.location || "",
-
       start: allDay
         ? formatDateOnly(start)
         : jsStart.toISOString(),
-
       end: end && jsEnd && !Number.isNaN(jsEnd.getTime())
         ? (
             allDay
@@ -164,9 +154,7 @@ function parseFeed(feed, ics) {
               : jsEnd.toISOString()
           )
         : null,
-
       allDay,
-
       status: get("status"),
       url: get("url")
     };
@@ -184,29 +172,16 @@ function getTeamIdFromFeed(feed) {
 
 function getEventDateKey(event) {
   if (!event?.start) return null;
-
   return String(event.start).slice(0, 10);
 }
 
 function getMeetingDateKey(meeting) {
   if (!meeting?.date) return null;
-
   return String(meeting.date).slice(0, 10);
 }
 
-/*
- * Erstellt eine Zuordnung:
- *
- * Herren 1 + Datum -> Ergebnis
- * Herren 2 + Datum -> Ergebnis
- * Herren 3 + Datum -> Ergebnis
- * Jugend 1 + Datum -> Ergebnis
- * Jugend 2 + Datum -> Ergebnis
- */
-
 function buildMatchResultMap(meetings) {
   const resultMap = {};
-
   const teamIdToFeed = new Map();
 
   FEEDS
@@ -215,9 +190,12 @@ function buildMatchResultMap(meetings) {
       const teamId = getTeamIdFromFeed(feed);
 
       if (teamId) {
-        teamIdToFeed.set(teamId, feed.id);
+        teamIdToFeed.set(String(teamId), feed.id);
       }
     });
+
+  let completedMeetings = 0;
+  let matchedMeetings = 0;
 
   for (const meeting of meetings) {
     if (!meeting || typeof meeting !== "object") {
@@ -230,9 +208,7 @@ function buildMatchResultMap(meetings) {
       state === "done" ||
       meeting.is_meeting_complete === true;
 
-    if (!isComplete) {
-      continue;
-    }
+    if (!isComplete) continue;
 
     const homeScore = String(meeting.matches_won ?? "").trim();
     const awayScore = String(meeting.matches_lost ?? "").trim();
@@ -246,12 +222,12 @@ function buildMatchResultMap(meetings) {
 
     const dateKey = getMeetingDateKey(meeting);
 
-    if (!dateKey) {
-      continue;
-    }
+    if (!dateKey) continue;
 
-    const homeTeamId = String(meeting.team_home_id || "");
-    const awayTeamId = String(meeting.team_away_id || "");
+    completedMeetings++;
+
+    const homeTeamId = String(meeting.team_home_id ?? "");
+    const awayTeamId = String(meeting.team_away_id ?? "");
 
     const homeFeedId = teamIdToFeed.get(homeTeamId);
     const awayFeedId = teamIdToFeed.get(awayTeamId);
@@ -266,31 +242,41 @@ function buildMatchResultMap(meetings) {
       date: dateKey
     };
 
+    let matched = false;
+
     if (homeFeedId) {
       resultMap[`${homeFeedId}|${dateKey}`] = resultData;
+      matched = true;
     }
 
     if (awayFeedId) {
       resultMap[`${awayFeedId}|${dateKey}`] = resultData;
+      matched = true;
     }
+
+    if (matched) matchedMeetings++;
   }
 
-  return resultMap;
+  return {
+    resultMap,
+    completedMeetings,
+    matchedMeetings
+  };
 }
 
 /* =========================================
    SPIELERGEBNISSE ABRUFEN
    ========================================= */
 
-async function refreshMatchResults(previous) {
+async function refreshMatchResults(previous, force = false) {
   const oldResults = previous?.matchResults || {};
   const oldUpdatedAt = previous?.matchResultsUpdatedAt || null;
   const oldAttemptedAt = previous?.matchResultsAttemptedAt || null;
 
   const now = Date.now();
 
-  // Ergebnisabfrage nur alle 6 Stunden
   if (
+    !force &&
     oldAttemptedAt &&
     now - new Date(oldAttemptedAt).getTime()
       < MATCH_RESULTS_REFRESH_INTERVAL
@@ -299,13 +285,13 @@ async function refreshMatchResults(previous) {
       matchResults: oldResults,
       matchResultsUpdatedAt: oldUpdatedAt,
       matchResultsAttemptedAt: oldAttemptedAt,
-      matchResultsError: previous?.matchResultsError || null
+      matchResultsError: previous?.matchResultsError || null,
+      matchResultsDebug: previous?.matchResultsDebug || null
     };
   }
 
   try {
     const url = new URL(RESULTS_URL);
-
     url.searchParams.set("_data", RESULTS_ROUTE_ID);
 
     const response = await fetch(url.toString(), {
@@ -317,7 +303,9 @@ async function refreshMatchResults(previous) {
     });
 
     if (response.status === 429) {
-      throw new Error("HTTP 429 – MyTischtennis begrenzt die Ergebnisabfrage.");
+      throw new Error(
+        "HTTP 429 – MyTischtennis begrenzt die Ergebnisabfrage."
+      );
     }
 
     if (!response.ok) {
@@ -335,18 +323,39 @@ async function refreshMatchResults(previous) {
       throw new Error("Unerwartetes Format der Ergebnisdaten.");
     }
 
-    const matchResults = buildMatchResultMap(meetings);
+    const {
+      resultMap,
+      completedMeetings,
+      matchedMeetings
+    } = buildMatchResultMap(meetings);
 
-    // Leere Antworten nicht als erfolgreiche Aktualisierung übernehmen
-    if (!Object.keys(matchResults).length && Object.keys(oldResults).length) {
-      throw new Error("Die Ergebnisabfrage lieferte keine verwertbaren Ergebnisse.");
+    const resultCount = Object.keys(resultMap).length;
+
+    const debug = {
+      responseKeys: Object.keys(data || {}),
+      dataKeys: Object.keys(data?.data || {}),
+      meetingsCount: meetings.length,
+      completedMeetings,
+      matchedMeetings,
+      resultCount,
+      checkedAt: new Date().toISOString()
+    };
+
+    if (resultCount === 0) {
+      throw new Error(
+        `Keine verwertbaren Spielergebnisse gefunden. ` +
+        `Spiele in Antwort: ${meetings.length}, ` +
+        `abgeschlossene Spiele: ${completedMeetings}, ` +
+        `zugeordnete Spiele: ${matchedMeetings}.`
+      );
     }
 
     return {
-      matchResults,
+      matchResults: resultMap,
       matchResultsUpdatedAt: new Date().toISOString(),
       matchResultsAttemptedAt: new Date().toISOString(),
-      matchResultsError: null
+      matchResultsError: null,
+      matchResultsDebug: debug
     };
 
   } catch (error) {
@@ -354,7 +363,12 @@ async function refreshMatchResults(previous) {
       matchResults: oldResults,
       matchResultsUpdatedAt: oldUpdatedAt,
       matchResultsAttemptedAt: new Date().toISOString(),
-      matchResultsError: error.message || "Ergebnisse konnten nicht geladen werden."
+      matchResultsError:
+        error.message || "Ergebnisse konnten nicht geladen werden.",
+      matchResultsDebug: {
+        error: error.message || String(error),
+        checkedAt: new Date().toISOString()
+      }
     };
   }
 }
@@ -371,16 +385,12 @@ function attachMatchResults(events, matchResults) {
 
     const dateKey = getEventDateKey(event);
 
-    if (!dateKey) {
-      return event;
-    }
+    if (!dateKey) return event;
 
     const key = `${event.sourceId}|${dateKey}`;
     const resultData = matchResults?.[key];
 
-    if (!resultData) {
-      return event;
-    }
+    if (!resultData) return event;
 
     return {
       ...event,
@@ -441,10 +451,7 @@ async function refreshFeed(feed, previous) {
   const oldFeed = getOldFeed(previous, feed.id);
   const oldEvents = getOldEvents(previous, feed.id);
 
-  if (
-    oldFeed.retryAfter &&
-    now < oldFeed.retryAfter
-  ) {
+  if (oldFeed.retryAfter && now < oldFeed.retryAfter) {
     return {
       ...oldFeed,
       id: feed.id,
@@ -535,7 +542,6 @@ async function refreshCalendar(env) {
 
   for (let i = 0; i < FEEDS.length; i++) {
     const feed = FEEDS[i];
-
     const result = await refreshFeed(feed, previous);
 
     results.push(result);
@@ -545,7 +551,6 @@ async function refreshCalendar(env) {
     }
   }
 
-  // Ergebnisse separat und mit eigenem Cache abrufen
   const resultData = await refreshMatchResults(previous);
 
   const successfulUpdates = results.filter(
@@ -554,7 +559,6 @@ async function refreshCalendar(env) {
 
   const allEvents = results.flatMap(result => result.events);
 
-  // Ergebnisse an die passenden Kalendertermine anhängen
   const eventsWithResults = attachMatchResults(
     allEvents,
     resultData.matchResults
@@ -568,16 +572,15 @@ async function refreshCalendar(env) {
       : oldUpdatedAt,
 
     attemptedAt: new Date().toISOString(),
-
     successfulUpdates,
 
     matchResults: resultData.matchResults,
     matchResultsUpdatedAt: resultData.matchResultsUpdatedAt,
     matchResultsAttemptedAt: resultData.matchResultsAttemptedAt,
     matchResultsError: resultData.matchResultsError,
+    matchResultsDebug: resultData.matchResultsDebug,
 
     events: eventsWithResults,
-
     feeds: results.map(({ events, ...feed }) => feed)
   };
 
@@ -587,6 +590,74 @@ async function refreshCalendar(env) {
   );
 
   return payload;
+}
+
+/* =========================================
+   NUR SPIELERGEBNISSE AKTUALISIEREN
+   ========================================= */
+
+async function refreshResultsOnly(env) {
+  const existingLock = await env.CALENDAR_CACHE.get(LOCK_KEY);
+
+  if (existingLock) {
+    return {
+      error: "Eine Kalenderaktualisierung läuft bereits. Bitte später erneut versuchen."
+    };
+  }
+
+  const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+
+  if (!previousRaw) {
+    return {
+      error: "Es sind noch keine Kalenderdaten im Cache vorhanden. Bitte zuerst /api/events aufrufen."
+    };
+  }
+
+  const previous = JSON.parse(previousRaw);
+
+  await env.CALENDAR_CACHE.put(
+    LOCK_KEY,
+    "running",
+    { expirationTtl: LOCK_DURATION }
+  );
+
+  try {
+    // force=true umgeht hier bewusst die 6-Stunden-Sperre.
+    const resultData = await refreshMatchResults(previous, true);
+
+    const eventsWithResults = attachMatchResults(
+      previous.events || [],
+      resultData.matchResults
+    );
+
+    const payload = {
+      ...previous,
+      matchResults: resultData.matchResults,
+      matchResultsUpdatedAt: resultData.matchResultsUpdatedAt,
+      matchResultsAttemptedAt: resultData.matchResultsAttemptedAt,
+      matchResultsError: resultData.matchResultsError,
+      matchResultsDebug: resultData.matchResultsDebug,
+      events: eventsWithResults
+    };
+
+    await env.CALENDAR_CACHE.put(
+      CACHE_KEY,
+      JSON.stringify(payload)
+    );
+
+    return {
+      success: !resultData.matchResultsError,
+      matchResultsCount: Object.keys(
+        resultData.matchResults || {}
+      ).length,
+      matchResultsError: resultData.matchResultsError,
+      matchResultsDebug: resultData.matchResultsDebug,
+      matchResultsUpdatedAt: resultData.matchResultsUpdatedAt
+    };
+
+  } finally {
+    await env.CALENDAR_CACHE.delete(LOCK_KEY);
+  }
 }
 
 /* =========================================
@@ -661,6 +732,17 @@ export default {
           provider
         }))
       );
+    }
+
+    // Nur Spielergebnisse aktualisieren
+    if (url.pathname === "/api/results-refresh") {
+      const result = await refreshResultsOnly(env);
+
+      if (result.error) {
+        return json(result, 409);
+      }
+
+      return json(result);
     }
 
     // Kalendertermine
