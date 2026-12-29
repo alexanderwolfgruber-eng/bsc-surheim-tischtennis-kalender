@@ -903,9 +903,9 @@ $("info-button").addEventListener("click", () => {
    RENDER-STEUERUNG
    ========================================= */
 function render() {
-  const allUpcoming = getAllUpcomingEvents();
+  const upcomingMatches = getUpcomingMyTischtennisEvents();
   $("event-count").textContent =
-    `${allUpcoming.length} kommende Begegnungen und Termine`;
+    `${upcomingMatches.length} kommende Spiele`;
   if (state.page === "overview") {
     renderOverview();
   }
