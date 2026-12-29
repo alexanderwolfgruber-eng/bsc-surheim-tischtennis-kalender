@@ -895,7 +895,7 @@ function renderEventCard(e) {
 }
 
 /* =========================================
-   DRUCKFUNKTION
+   DRUCKFUNKTION – TERMINLISTE
    ========================================= */
 
 function getPrintFilterDescription() {
@@ -933,6 +933,19 @@ function ensurePrintElements() {
     printButton.textContent = "🖨 Drucken";
 
     printButton.addEventListener("click", () => {
+      if (state.page !== "appointments") return;
+
+      const events = getUpcomingEvents();
+
+      if (!events.length) {
+        alert("Es gibt keine Termine zum Drucken.");
+        return;
+      }
+
+      // Druckkopf und aktuelle Filter nochmals aktualisieren
+      ensurePrintElements();
+
+      // Druckdialog ausschließlich nach Button-Klick öffnen
       window.print();
     });
 
@@ -963,7 +976,9 @@ function ensurePrintElements() {
 
   printHeader.innerHTML = `
     <h1>BSC Surheim – Terminübersicht</h1>
-    <p class="print-date">Ausdruck vom ${escapeHTML(currentDate)}</p>
+    <p class="print-date">
+      Ausgedruckt am ${escapeHTML(currentDate)}
+    </p>
     <p class="print-filters">
       <strong>Aktive Filter:</strong>
       ${escapeHTML(getPrintFilterDescription())}
