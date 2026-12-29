@@ -1,4 +1,3 @@
-
 /* =========================================
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
@@ -308,8 +307,6 @@ function matchesFilters(event) {
   return selected && homeMatch;
 }
 
-/* Nur MyTischtennis-Spiele für die Übersicht */
-
 function getUpcomingMyTischtennisEvents() {
   return sortEvents(
     state.events.filter(e =>
@@ -319,8 +316,6 @@ function getUpcomingMyTischtennisEvents() {
   );
 }
 
-/* Gefilterte Termine für die Terminseite */
-
 function getUpcomingEvents() {
   return sortEvents(
     state.events.filter(e =>
@@ -328,8 +323,6 @@ function getUpcomingEvents() {
     )
   );
 }
-
-/* Alle Kalender für den Gesamtkalender */
 
 function getAllUpcomingEvents() {
   return sortEvents(
@@ -942,10 +935,7 @@ function ensurePrintElements() {
         return;
       }
 
-      // Druckkopf und aktuelle Filter nochmals aktualisieren
       ensurePrintElements();
-
-      // Druckdialog ausschließlich nach Button-Klick öffnen
       window.print();
     });
 
@@ -1030,17 +1020,22 @@ function renderAppointments() {
    MONATSKALENDER
    ========================================= */
 
-function eventChip(e) {
+let calendarEventLookup = new Map();
+
+function eventChip(e, index) {
   const title = escapeHTML(e.title);
 
   return `
-    <div
+    <button
+      type="button"
       class="event"
-      title="${title}"
+      data-event-index="${index}"
+      title="${title} – Details anzeigen"
+      aria-label="${title} – Details anzeigen"
       style="--event-color:${escapeHTML(e.color || "#94a3b8")}"
     >
       ${title}
-    </div>
+    </button>
   `;
 }
 
@@ -1056,6 +1051,12 @@ function renderMonth() {
 
   const today = new Date();
   const events = getMonthEvents();
+
+  calendarEventLookup = new Map();
+
+  events.forEach((event, index) => {
+    calendarEventLookup.set(String(index), event);
+  });
 
   $("month-label").textContent = fmtMonth.format(state.date);
 
@@ -1080,7 +1081,10 @@ function renderMonth() {
       <div class="${classes}">
         <div class="day-number">${day.getDate()}</div>
 
-        ${dayEvents.slice(0, 3).map(eventChip).join("")}
+        ${dayEvents.slice(0, 3).map(event => {
+          const index = events.indexOf(event);
+          return eventChip(event, index);
+        }).join("")}
 
         ${dayEvents.length > 3
           ? `<div class="more">+ ${dayEvents.length - 3} weitere</div>`
@@ -1091,6 +1095,183 @@ function renderMonth() {
 
   $("calendar-grid").innerHTML = html.join("");
 }
+
+/* =========================================
+   SPIEL-DETAILKARTE
+   ========================================= */
+
+function ensureEventModal() {
+  if ($("event-modal")) return;
+
+  const modal = document.createElement("div");
+
+  modal.id = "event-modal";
+  modal.className = "event-modal";
+  modal.hidden = true;
+
+  modal.innerHTML = `
+    <div
+      class="event-modal-backdrop"
+      data-modal-close="true"
+    ></div>
+
+    <section
+      class="event-modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="event-modal-title"
+    >
+      <button
+        type="button"
+        class="event-modal-close"
+        aria-label="Detailansicht schließen"
+        data-modal-close="true"
+      >
+        ×
+      </button>
+
+      <div id="event-modal-content"></div>
+    </section>
+  `;
+
+  document.body.appendChild(modal);
+
+  modal.addEventListener("click", event => {
+    if (event.target.dataset.modalClose === "true") {
+      closeEventDetails();
+    }
+  });
+}
+
+function openEventDetails(event, trigger) {
+  if (!event) return;
+
+  ensureEventModal();
+
+  const modal = $("event-modal");
+  const content = $("event-modal-content");
+
+  const start = getEventStart(event);
+  const isMatch = isMyTischtennisEvent(event);
+  const home = isMatch && isHome(event);
+
+  const dateText = event.allDay
+    ? `Ganztägig · ${eventDateLabel(event)}`
+    : `${fmtDate.format(start)} · ${getEventTimeLabel(event)}`;
+
+  const location = event.location
+    ? `
+      <div class="event-modal-info">
+        <span class="event-modal-icon">📍</span>
+        <div>
+          <span class="event-modal-label">Spielort</span>
+          <strong>${escapeHTML(event.location)}</strong>
+        </div>
+      </div>
+    `
+    : "";
+
+  const mapsLink = isMatch && !home
+    ? renderMapsLink(event.location)
+    : "";
+
+  const badge = isMatch
+    ? `
+      <span class="match-badge">
+        ${home ? "HEIMSPIEL" : "AUSWÄRTSSPIEL"}
+      </span>
+    `
+    : "";
+
+  content.innerHTML = `
+    <div
+      class="event-modal-color"
+      style="--event-color:${escapeHTML(event.color || "#94a3b8")}"
+    ></div>
+
+    <div class="event-modal-body">
+
+      <div class="event-modal-team">
+        ${escapeHTML(event.source || getFeedName(event.sourceId))}
+      </div>
+
+      <div class="event-modal-badge">
+        ${badge}
+      </div>
+
+      <h2 id="event-modal-title">
+        ${escapeHTML(event.title)}
+      </h2>
+
+      <div class="event-modal-info">
+        <span class="event-modal-icon">🗓️</span>
+        <div>
+          <span class="event-modal-label">Datum und Uhrzeit</span>
+          <strong>${escapeHTML(dateText)}</strong>
+        </div>
+      </div>
+
+      ${location}
+
+      ${mapsLink ? `
+        <div class="event-modal-actions">
+          ${mapsLink}
+        </div>
+      ` : ""}
+
+    </div>
+  `;
+
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+
+  modal.dataset.previousFocus = trigger
+    ? "calendar-event"
+    : "";
+
+  modal.querySelector(".event-modal-close").focus();
+}
+
+function closeEventDetails() {
+  const modal = $("event-modal");
+
+  if (!modal || modal.hidden) return;
+
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+
+  const previousEvent = document.querySelector(
+    ".event[data-event-index]"
+  );
+
+  if (previousEvent) {
+    previousEvent.focus();
+  }
+}
+
+/* Klick auf ein Spiel im Monatskalender */
+
+$("calendar-grid").addEventListener("click", event => {
+  const button = event.target.closest("[data-event-index]");
+
+  if (!button) return;
+
+  const selectedEvent = calendarEventLookup.get(
+    button.dataset.eventIndex
+  );
+
+  if (selectedEvent) {
+    openEventDetails(selectedEvent, button);
+  }
+});
+
+/* Schließen mit Escape */
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeEventDetails();
+  }
+});
 
 /* =========================================
    MONATSNAVIGATION
