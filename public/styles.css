@@ -1643,4 +1643,26 @@ h1 {
     color: inherit !important;
     text-decoration: none !important;
   }
+   .appointment-filter {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.appointment-filter-button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.appointment-filter-button.active {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
 }
