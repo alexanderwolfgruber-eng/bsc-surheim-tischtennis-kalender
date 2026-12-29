@@ -576,22 +576,46 @@ h1 {
 
 /* =========================================
    MODERNE TERMIN-KARTEN
+   DEZENTE MANNSCHAFTSFARBEN
    ========================================= */
 
 .modern-event-card {
   display: flex;
   position: relative;
   overflow: hidden;
-  background: #ffffff;
-  border: 1px solid #e5eaf1;
+
+  background: color-mix(
+    in srgb,
+    var(--event-color, #94a3b8) 7%,
+    #ffffff
+  );
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--event-color, #94a3b8) 22%,
+    #e5eaf1
+  );
+
   border-radius: 12px;
   margin-bottom: 12px;
+
   box-shadow: 0 3px 12px rgba(23, 43, 77, 0.045);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
 .modern-event-card:hover {
   transform: translateY(-2px);
+
+  background: color-mix(
+    in srgb,
+    var(--event-color, #94a3b8) 11%,
+    #ffffff
+  );
+
   box-shadow: 0 7px 20px rgba(23, 43, 77, 0.09);
 }
 
@@ -624,16 +648,19 @@ h1 {
   text-transform: uppercase;
 }
 
-.home-badge {
+.home-badge,
+.match-badge {
   display: inline-flex;
   align-items: center;
   background: #e8eef8;
   color: #172b4d;
+  border: 1px solid #cbd7e8;
   border-radius: 5px;
   padding: 4px 7px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .event-title {
