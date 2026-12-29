@@ -140,11 +140,12 @@ function isMyTischtennisEvent(event) {
     f => f.id === event.sourceId
   );
 
-  const source = `${event.source || ""} ${feed?.name || ""} ${feed?.id || ""}`
-    .toLowerCase()
-    .replace(/[^a-z0-9äöüß]/g, "");
-
-  return source.includes("mytischtennis");
+  return (
+    event.provider === "mytischtennis" ||
+    feed?.provider === "mytischtennis" ||
+    ["herren1", "herren2", "herren3", "jugend1", "jugend2"]
+      .includes(event.sourceId)
+  );
 }
 
 // =========================================
