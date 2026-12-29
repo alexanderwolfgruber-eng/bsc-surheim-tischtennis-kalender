@@ -8,7 +8,7 @@ binding = "CALENDAR_CACHE"
 id = "af29e01a62f74da4a756d2245c05263c"
 
 [triggers]
-crons = ["*/30 * * * *"]
+crons = ["0 */6 * * *"]
 
 [assets]
 directory = "./public"
