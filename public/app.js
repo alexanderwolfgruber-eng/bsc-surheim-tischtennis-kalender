@@ -1,8 +1,6 @@
-
 /* =========================================
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
-
 const state = {
   events: [],
   feeds: [],
@@ -12,85 +10,62 @@ const state = {
   homeOnly: false,
   loading: false
 };
-
 const $ = id => document.getElementById(id);
-
 const fmtMonth = new Intl.DateTimeFormat("de-DE", {
   month: "long",
   year: "numeric"
 });
-
 const fmtDate = new Intl.DateTimeFormat("de-DE", {
   weekday: "long",
   day: "2-digit",
   month: "long"
 });
-
 const fmtShortDate = new Intl.DateTimeFormat("de-DE", {
   day: "2-digit",
   month: "2-digit"
 });
-
 const fmtTime = new Intl.DateTimeFormat("de-DE", {
   hour: "2-digit",
   minute: "2-digit"
 });
-
 /* =========================================
    DATUMSFUNKTIONEN
    ========================================= */
-
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
-
 function sameDay(a, b) {
   return dateKey(a) === dateKey(b);
 }
-
 function parseEventDate(value) {
   if (!value) return null;
-
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-").map(Number);
     return new Date(year, month - 1, day);
   }
-
   return new Date(value);
 }
-
 function getEventStart(e) {
   return parseEventDate(e.start);
 }
-
 function getEventEnd(e) {
   const start = getEventStart(e);
-
   if (!start) return null;
-
   if (!e.end) {
     const nextDay = new Date(start);
     nextDay.setDate(nextDay.getDate() + 1);
     return nextDay;
   }
-
   return parseEventDate(e.end);
 }
-
-/* Start- und Endzeit formatieren */
-
 function getEventTimeLabel(e) {
   const start = getEventStart(e);
-
   if (!start) return "";
-
   if (e.allDay) {
     return "Ganztägig";
   }
-
   const startTime = fmtTime.format(start);
   const end = e.end ? getEventEnd(e) : null;
-
   if (
     !end ||
     Number.isNaN(end.getTime()) ||
@@ -98,82 +73,60 @@ function getEventTimeLabel(e) {
   ) {
     return `${startTime} Uhr`;
   }
-
   const endTime = fmtTime.format(end);
-
   return `${startTime}–${endTime} Uhr`;
 }
-
 function startOfToday() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
   return d;
 }
-
 function isUpcoming(e) {
   const start = getEventStart(e);
-
   if (!start || Number.isNaN(start.getTime())) {
     return false;
   }
-
   if (e.allDay) {
     return start >= startOfToday();
   }
-
   return start >= new Date();
 }
-
 function eventOccursOnDay(e, day) {
   const start = getEventStart(e);
-
   if (!start || Number.isNaN(start.getTime())) {
     return false;
   }
-
   if (!e.allDay) {
     return sameDay(start, day);
   }
-
   const end = getEventEnd(e);
-
   if (!end || Number.isNaN(end.getTime())) {
     return sameDay(start, day);
   }
-
   return day >= start && day < end;
 }
-
 function eventDateLabel(e) {
   const start = getEventStart(e);
   const end = getEventEnd(e);
-
   if (!start) return "";
-
   if (!e.allDay || !end) {
     return fmtDate.format(start);
   }
-
   const lastDay = new Date(end);
   lastDay.setDate(lastDay.getDate() - 1);
-
   if (sameDay(start, lastDay)) {
     return fmtDate.format(start);
   }
-
   return `${fmtDate.format(start)} bis ${fmtShortDate.format(lastDay)}`;
 }
-
 function sortEvents(events) {
   return [...events].sort((a, b) => {
     return getEventStart(a) - getEventStart(b);
   });
 }
-
 /* =========================================
    HTML SICHER AUSGEBEN
    ========================================= */
-
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -183,16 +136,13 @@ function escapeHTML(value) {
     "'": "&#39;"
   })[char]);
 }
-
 /* =========================================
    MANNSCHAFTEN UND FEEDS
    ========================================= */
-
 function isMyTischtennisEvent(event) {
   const feed = state.feeds.find(
     f => f.id === event.sourceId
   );
-
   return (
     event.provider === "mytischtennis" ||
     feed?.provider === "mytischtennis" ||
@@ -200,92 +150,70 @@ function isMyTischtennisEvent(event) {
       .includes(event.sourceId)
   );
 }
-
 function getFeedGroup(feed) {
   const identifier = `${feed.id || ""} ${feed.name || ""}`
     .toLowerCase()
     .replace(/[^a-z0-9äöüß]/g, "");
-
   if (identifier.includes("jugend")) {
     return "youth";
   }
-
   if (identifier.includes("herren")) {
     return "men";
   }
-
   return null;
 }
-
 function getFeedsByGroup(group) {
   return state.feeds.filter(feed => getFeedGroup(feed) === group);
 }
-
 function getFeedName(id) {
   return state.feeds.find(f => f.id === id)?.name || "BSC Surheim";
 }
-
 function getFeedColor(id) {
   return state.feeds.find(f => f.id === id)?.color || "#94a3b8";
 }
-
 /* =========================================
    HEIM- UND AUSWÄRTSSPIELE
    ========================================= */
-
 function isHome(event) {
   const title = (event.title || "").trim();
   const location = (event.location || "").trim();
-
   const separators = [
     /\s+vs\.?\s+/i,
     /\s+gegen\s+/i,
     /\s+-\s+/,
     /\s+:\s+/
   ];
-
   for (const separator of separators) {
     const sides = title.split(separator);
-
     if (sides.length >= 2) {
       const homeTeam = sides[0].trim();
-
       return /^BSC\s+Surheim(?:\s+(?:II|III|IV|V))?$/i.test(homeTeam);
     }
   }
-
   return /grundschule\s+haslach/i.test(location);
 }
-
 function getMatchBadge(event) {
   if (!isMyTischtennisEvent(event)) {
     return "";
   }
-
   const label = isHome(event)
     ? "HEIMSPIEL"
     : "AUSWÄRTSSPIEL";
-
   return `
     <span class="match-badge">
       ${label}
     </span>
   `;
 }
-
 /* =========================================
    GOOGLE MAPS
    ========================================= */
-
 function googleMapsUrl(location) {
   if (!location || !location.trim()) return "";
-
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.trim())}`;
 }
-
 function renderMapsLink(location) {
   if (!location || !location.trim()) return "";
-
   return `
     <a
       class="maps-link"
@@ -297,22 +225,27 @@ function renderMapsLink(location) {
     </a>
   `;
 }
-
 /* =========================================
    FILTERUNG
    ========================================= */
-
 function matchesFilters(event) {
   const selected = state.selected.has(event.sourceId);
-
   const homeMatch =
     !state.homeOnly ||
     !isMyTischtennisEvent(event) ||
     isHome(event);
-
   return selected && homeMatch;
 }
-
+/* Nur MyTischtennis-Spiele für die Übersicht */
+function getUpcomingMyTischtennisEvents() {
+  return sortEvents(
+    state.events.filter(e =>
+      isUpcoming(e) &&
+      isMyTischtennisEvent(e)
+    )
+  );
+}
+/* Gefilterte Termine für die Terminseite */
 function getUpcomingEvents() {
   return sortEvents(
     state.events.filter(e =>
@@ -320,116 +253,90 @@ function getUpcomingEvents() {
     )
   );
 }
-
+/* Alle Kalender für den Gesamtkalender */
 function getAllUpcomingEvents() {
   return sortEvents(
     state.events.filter(isUpcoming)
   );
 }
-
 function getMonthEvents() {
   const monthStart = new Date(
     state.date.getFullYear(),
     state.date.getMonth(),
     1
   );
-
   const monthEnd = new Date(
     state.date.getFullYear(),
     state.date.getMonth() + 1,
     1
   );
-
   return sortEvents(
     state.events.filter(e => {
       if (!matchesFilters(e)) return false;
-
       const start = getEventStart(e);
       const end = getEventEnd(e);
-
       if (!start || Number.isNaN(start.getTime())) {
         return false;
       }
-
       return e.allDay
         ? start < monthEnd && end > monthStart
         : start >= monthStart && start < monthEnd;
     })
   );
 }
-
 /* =========================================
    WOCHENZEITRAUM
    MONTAG BIS SONNTAG
    ========================================= */
-
 function getCurrentWeek() {
   const today = startOfToday();
-
   const monday = new Date(today);
   const offset = (today.getDay() + 6) % 7;
-
   monday.setDate(today.getDate() - offset);
-
   const sunday = new Date(monday);
   sunday.setDate(monday.getDate() + 7);
-
   return { monday, sunday };
 }
-
 function getWeekEvents() {
   const { monday, sunday } = getCurrentWeek();
-
-  return getUpcomingEvents().filter(e => {
+  return getUpcomingMyTischtennisEvents().filter(e => {
     const start = getEventStart(e);
-
     return start >= monday && start < sunday;
   });
 }
-
 /* =========================================
    SEITENNAVIGATION
    ========================================= */
-
 function setPage(page) {
   state.page = page;
-
   $("overview-page").hidden = page !== "overview";
   $("appointments-page").hidden = page !== "appointments";
   $("calendar-page").hidden = page !== "calendar";
-
   document.querySelectorAll(".nav-item").forEach(button => {
     button.classList.toggle(
       "active",
       button.dataset.page === page
     );
   });
-
   const titles = {
     overview: "Überblick",
     appointments: "Termine",
     calendar: "Kalender"
   };
-
   $("page-title").textContent = titles[page];
-
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
-
 document.querySelectorAll(".nav-item").forEach(button => {
   button.addEventListener("click", () => {
     setPage(button.dataset.page);
   });
 });
-
 /* =========================================
    MANNSCHAFTSÜBERSICHT
    ========================================= */
-
 function renderTeamOverview() {
   const container = $("team-overview");
-
   if (!state.feeds.length) {
     container.innerHTML = `
       <div class="empty">
@@ -439,17 +346,16 @@ function renderTeamOverview() {
     `;
     return;
   }
-
   const teamFeeds = state.feeds.filter(feed =>
     getFeedGroup(feed) === "men" ||
     getFeedGroup(feed) === "youth"
   );
-
   container.innerHTML = teamFeeds.map(feed => {
     const count = state.events.filter(e =>
-      e.sourceId === feed.id && isUpcoming(e)
+      e.sourceId === feed.id &&
+      isUpcoming(e) &&
+      isMyTischtennisEvent(e)
     ).length;
-
     return `
       <button
         class="team-overview-item"
@@ -459,38 +365,30 @@ function renderTeamOverview() {
           class="team-color"
           style="--team:${escapeHTML(feed.color)}"
         ></span>
-
         <span class="team-name">
           ${escapeHTML(feed.name)}
         </span>
-
         <span class="team-count">
           ${count} ${count === 1 ? "Spiel" : "Spiele"}
         </span>
-
         <span class="team-arrow">›</span>
       </button>
     `;
   }).join("");
-
   container.querySelectorAll("[data-team]").forEach(button => {
     button.addEventListener("click", () => {
       const id = button.dataset.team;
-
       state.selected.clear();
       state.selected.add(id);
       state.homeOnly = false;
-
       renderFilters();
       setPage("appointments");
     });
   });
 }
-
 /* =========================================
    NÄCHSTES HEIMSPIEL
    ========================================= */
-
 function getNextHomeMatch() {
   return sortEvents(
     state.events.filter(event =>
@@ -500,11 +398,9 @@ function getNextHomeMatch() {
     )
   )[0] || null;
 }
-
 function renderNextHomeMatch() {
   const container = $("next-home-match");
   const event = getNextHomeMatch();
-
   if (!event) {
     container.innerHTML = `
       <div class="empty">
@@ -514,11 +410,9 @@ function renderNextHomeMatch() {
     `;
     return;
   }
-
   const start = getEventStart(event);
   const date = fmtDate.format(start);
   const time = getEventTimeLabel(event);
-
   const location = event.location
     ? `
       <div class="event-location">
@@ -527,63 +421,43 @@ function renderNextHomeMatch() {
       </div>
     `
     : "";
-
-  return container.innerHTML = `
+  container.innerHTML = `
     <article
       class="modern-event-card"
       style="--event-color:${escapeHTML(event.color || "#94a3b8")}"
     >
       <div class="event-color-bar"></div>
-
       <div class="details">
-
         <div class="event-card-top">
           <div class="event-team">
             ${escapeHTML(event.source || getFeedName(event.sourceId))}
           </div>
-
           <span class="match-badge">NÄCHSTES HEIMSPIEL</span>
         </div>
-
         <strong class="event-title">
           ${escapeHTML(event.title)}
         </strong>
-
         <div class="event-meta">
           <span class="event-date">
             ◷ ${escapeHTML(date)} · ${escapeHTML(time)}
           </span>
         </div>
-
         ${location}
-
-        ${event.location ? `
-          <div class="event-card-actions">
-            ${renderMapsLink(event.location)}
-          </div>
-        ` : ""}
-
       </div>
     </article>
   `;
 }
-
 /* =========================================
    WOCHENÜBERSICHT
    ========================================= */
-
 function renderWeekOverview() {
   const container = $("week-events");
   const { monday, sunday } = getCurrentWeek();
-
   const lastDay = new Date(sunday);
   lastDay.setDate(lastDay.getDate() - 1);
-
   $("week-range").textContent =
     `${fmtShortDate.format(monday)} – ${fmtShortDate.format(lastDay)}`;
-
   const events = getWeekEvents();
-
   if (!events.length) {
     container.innerHTML = `
       <div class="empty">
@@ -593,31 +467,25 @@ function renderWeekOverview() {
     `;
     return;
   }
-
   container.innerHTML = events.map(e => {
     const start = getEventStart(e);
-
     const date = fmtShortDate.format(start);
     const time = getEventTimeLabel(e);
-
     return `
       <article class="week-event">
         <div
           class="week-color"
           style="--event-color:${escapeHTML(e.color || "#94a3b8")}"
         ></div>
-
         <div class="week-content">
           <div class="week-main">
             <div class="week-team">
               ${escapeHTML(e.source || getFeedName(e.sourceId))}
             </div>
-
             <div class="week-title">
               ${escapeHTML(e.title)}
             </div>
           </div>
-
           <div class="week-date">
             ${date}
             <small>${escapeHTML(time)}</small>
@@ -627,44 +495,43 @@ function renderWeekOverview() {
     `;
   }).join("");
 }
-
 /* =========================================
    ÜBERBLICK RENDERN
    ========================================= */
-
 function renderOverview() {
-  const allUpcoming = getAllUpcomingEvents();
+  const allUpcoming = getUpcomingMyTischtennisEvents();
   const weekEvents = getWeekEvents();
-
   $("total-upcoming").textContent = allUpcoming.length;
   $("total-week").textContent = weekEvents.length;
-
   renderNextHomeMatch();
   renderWeekOverview();
   renderTeamOverview();
 }
-
 $("stat-upcoming").addEventListener("click", () => {
-  state.selected = new Set(state.feeds.map(f => f.id));
+  state.selected = new Set(
+    state.feeds
+      .filter(f => isMyTischtennisEvent({ sourceId: f.id }))
+      .map(f => f.id)
+  );
   state.homeOnly = false;
   renderFilters();
   setPage("appointments");
 });
-
 $("stat-week").addEventListener("click", () => {
-  state.selected = new Set(state.feeds.map(f => f.id));
+  state.selected = new Set(
+    state.feeds
+      .filter(f => isMyTischtennisEvent({ sourceId: f.id }))
+      .map(f => f.id)
+  );
   state.homeOnly = false;
   renderFilters();
   setPage("appointments");
 });
-
 /* =========================================
    MANNSCHAFTSFILTER
    ========================================= */
-
 function renderFilterContainer(containerId, prefix) {
   const container = $(containerId);
-
   container.innerHTML = state.feeds.map(feed => `
     <button
       class="team-chip ${state.selected.has(feed.id) ? "" : "off"}"
@@ -676,66 +543,51 @@ function renderFilterContainer(containerId, prefix) {
       ${escapeHTML(feed.name)}
     </button>
   `).join("");
-
   container.querySelectorAll("button").forEach(button => {
     button.addEventListener("click", () => {
       const id = button.dataset.id;
-
       if (state.selected.has(id)) {
         state.selected.delete(id);
       } else {
         state.selected.add(id);
       }
-
       renderFilters();
       render();
     });
   });
 }
-
 function updateGroupFilters(prefix) {
   const allSelected =
     state.feeds.length > 0 &&
     state.feeds.every(feed => state.selected.has(feed.id));
-
   const menFeeds = getFeedsByGroup("men");
   const youthFeeds = getFeedsByGroup("youth");
-
   const menSelected =
     menFeeds.length > 0 &&
     menFeeds.every(feed => state.selected.has(feed.id)) &&
     state.selected.size === menFeeds.length;
-
   const youthSelected =
     youthFeeds.length > 0 &&
     youthFeeds.every(feed => state.selected.has(feed.id)) &&
     state.selected.size === youthFeeds.length;
-
   $(`${prefix}group-all`).classList.toggle("active", allSelected);
   $(`${prefix}group-men`).classList.toggle("active", menSelected);
   $(`${prefix}group-youth`).classList.toggle("active", youthSelected);
-
   $(`${prefix}group-men`).disabled = menFeeds.length === 0;
   $(`${prefix}group-youth`).disabled = youthFeeds.length === 0;
 }
-
 function renderFilters() {
   renderFilterContainer("team-filters", "");
   renderFilterContainer("cal-team-filters", "");
-
   updateGroupFilters("");
   updateGroupFilters("cal-");
-
   $("home-only").classList.toggle("active", state.homeOnly);
   $("cal-home-only").classList.toggle("active", state.homeOnly);
-
   const label = state.homeOnly
     ? "Alle Spiele anzeigen"
     : "Nur Heimspiele";
-
   $("home-only").textContent = label;
   $("cal-home-only").textContent = label;
-
   $("legend").innerHTML = state.feeds
     .filter(f => state.selected.has(f.id))
     .map(f => `
@@ -745,7 +597,6 @@ function renderFilters() {
       </span>
     `).join("");
 }
-
 function setGroupSelection(group) {
   if (group === "all") {
     state.feeds.forEach(feed => {
@@ -753,79 +604,61 @@ function setGroupSelection(group) {
     });
   } else {
     state.selected.clear();
-
     getFeedsByGroup(group).forEach(feed => {
       state.selected.add(feed.id);
     });
   }
-
   renderFilters();
   render();
 }
-
 /* =========================================
    GRUPPENFILTER – TERMINE
    ========================================= */
-
 $("group-all").addEventListener("click", () => setGroupSelection("all"));
 $("group-men").addEventListener("click", () => setGroupSelection("men"));
 $("group-youth").addEventListener("click", () => setGroupSelection("youth"));
-
 /* =========================================
    GRUPPENFILTER – KALENDER
    ========================================= */
-
 $("cal-group-all").addEventListener("click", () => setGroupSelection("all"));
 $("cal-group-men").addEventListener("click", () => setGroupSelection("men"));
 $("cal-group-youth").addEventListener("click", () => setGroupSelection("youth"));
-
 /* =========================================
    ALLE MANNSCHAFTEN AN / AUS
    ========================================= */
-
 function selectAllTeams() {
   state.feeds.forEach(feed => state.selected.add(feed.id));
   renderFilters();
   render();
 }
-
 function deselectAllTeams() {
   state.selected.clear();
   renderFilters();
   render();
 }
-
 $("all-on").addEventListener("click", selectAllTeams);
 $("cal-all-on").addEventListener("click", selectAllTeams);
-
 $("all-off").addEventListener("click", deselectAllTeams);
 $("cal-all-off").addEventListener("click", deselectAllTeams);
-
 /* =========================================
    NUR HEIMSPIELE
    ========================================= */
-
 function toggleHomeOnly() {
   state.homeOnly = !state.homeOnly;
   renderFilters();
   render();
 }
-
 $("home-only").addEventListener("click", toggleHomeOnly);
 $("cal-home-only").addEventListener("click", toggleHomeOnly);
-
 /* =========================================
    TERMIN-KARTEN
    ========================================= */
-
 function renderEventCard(e) {
   const dateText = e.allDay
     ? `Ganztägig · ${eventDateLabel(e)}`
     : getEventTimeLabel(e);
-
   const isMyTischtennis = isMyTischtennisEvent(e);
   const home = isMyTischtennis && isHome(e);
-
   const location = e.location
     ? `
       <div class="event-location">
@@ -834,62 +667,48 @@ function renderEventCard(e) {
       </div>
     `
     : "";
-
   const mapsLink = isMyTischtennis && !home
     ? renderMapsLink(e.location)
     : "";
-
   return `
     <article
       class="modern-event-card"
       style="--event-color:${escapeHTML(e.color || "#94a3b8")}"
     >
       <div class="event-color-bar"></div>
-
       <div class="details">
-
         <div class="event-card-top">
           <div class="event-team">
             ${escapeHTML(e.source || getFeedName(e.sourceId))}
           </div>
-
           ${getMatchBadge(e)}
         </div>
-
         <strong class="event-title">
           ${escapeHTML(e.title)}
         </strong>
-
         <div class="event-meta">
           <span class="event-date">
             ◷ ${escapeHTML(dateText)}
           </span>
         </div>
-
         ${location}
-
         ${mapsLink ? `
           <div class="event-card-actions">
             ${mapsLink}
           </div>
         ` : ""}
-
       </div>
     </article>
   `;
 }
-
 /* =========================================
    ZUKÜNFTIGE TERMINE
    ========================================= */
-
 function renderAppointments() {
   const events = getUpcomingEvents();
   const container = $("appointments-list");
-
   $("appointments-description").textContent =
     `${events.length} zukünftige ${events.length === 1 ? "Begegnung" : "Begegnungen"}`;
-
   if (!events.length) {
     container.innerHTML = `
       <div class="empty">
@@ -899,30 +718,22 @@ function renderAppointments() {
     `;
     return;
   }
-
   let last = "";
-
   container.innerHTML = events.map(e => {
     const d = getEventStart(e);
     const key = dateKey(d);
-
     const heading = key !== last
       ? `<div class="list-day">${fmtDate.format(d)}</div>`
       : "";
-
     last = key;
-
     return heading + renderEventCard(e);
   }).join("");
 }
-
 /* =========================================
    MONATSKALENDER
    ========================================= */
-
 function eventChip(e) {
   const title = escapeHTML(e.title);
-
   return `
     <div
       class="event"
@@ -933,39 +744,29 @@ function eventChip(e) {
     </div>
   `;
 }
-
 function renderMonth() {
   const year = state.date.getFullYear();
   const month = state.date.getMonth();
-
   const first = new Date(year, month, 1);
   const start = new Date(year, month, 1);
-
   const mondayOffset = (first.getDay() + 6) % 7;
   start.setDate(1 - mondayOffset);
-
   const today = new Date();
   const events = getMonthEvents();
-
   $("month-label").textContent = fmtMonth.format(state.date);
-
   const html = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
     .map(day => `<div class="weekday">${day}</div>`);
-
   for (let i = 0; i < 42; i++) {
     const day = new Date(start);
     day.setDate(start.getDate() + i);
-
     const dayEvents = events.filter(e =>
       eventOccursOnDay(e, day)
     );
-
     const classes = [
       "day",
       day.getMonth() !== month ? "outside" : "",
       sameDay(day, today) ? "today" : ""
     ].filter(Boolean).join(" ");
-
     html.push(`
       <div class="${classes}">
         <div class="day-number">${day.getDate()}</div>
@@ -976,14 +777,11 @@ function renderMonth() {
       </div>
     `);
   }
-
   $("calendar-grid").innerHTML = html.join("");
 }
-
 /* =========================================
    MONATSNAVIGATION
    ========================================= */
-
 $("prev").addEventListener("click", () => {
   state.date = new Date(
     state.date.getFullYear(),
@@ -992,7 +790,6 @@ $("prev").addEventListener("click", () => {
   );
   renderMonth();
 });
-
 $("next").addEventListener("click", () => {
   state.date = new Date(
     state.date.getFullYear(),
@@ -1001,171 +798,131 @@ $("next").addEventListener("click", () => {
   );
   renderMonth();
 });
-
 $("today").addEventListener("click", () => {
   const d = new Date();
   state.date = new Date(d.getFullYear(), d.getMonth(), 1);
   renderMonth();
 });
-
 /* =========================================
    ALLE TERMINE ANZEIGEN
    ========================================= */
-
 $("week-all").addEventListener("click", () => {
-  state.selected = new Set(state.feeds.map(f => f.id));
+  state.selected = new Set(
+    state.feeds
+      .filter(f => isMyTischtennisEvent({ sourceId: f.id }))
+      .map(f => f.id)
+  );
   state.homeOnly = false;
   renderFilters();
   setPage("appointments");
 });
-
 /* =========================================
    AKTUALISIEREN
    ========================================= */
-
 async function load() {
   if (state.loading) return;
-
   state.loading = true;
-
   $("updated").textContent = "Kalenderdaten werden geladen …";
   $("refresh").disabled = true;
-
   try {
     const response = await fetch("/api/events", {
       cache: "no-store"
     });
-
     if (!response.ok) {
       throw new Error(`Serverfehler ${response.status}`);
     }
-
     const data = await response.json();
-
     state.events = Array.isArray(data.events)
       ? data.events
       : [];
-
     state.feeds = Array.isArray(data.feeds)
       ? data.feeds
       : [];
-
     const validIds = new Set(state.feeds.map(feed => feed.id));
-
     state.selected = new Set(
       [...state.selected].filter(id => validIds.has(id))
     );
-
     if (!state.selected.size) {
       state.feeds.forEach(feed => {
         state.selected.add(feed.id);
       });
     }
-
     renderFilters();
     render();
-
     $("updated").textContent = data.updatedAt
       ? `Aktualisiert: ${new Intl.DateTimeFormat("de-DE", {
           dateStyle: "short",
           timeStyle: "short"
         }).format(new Date(data.updatedAt))}`
       : "Kalenderdaten aktualisiert";
-
     renderErrorDetails();
-
   } catch (error) {
     showError(`Kalender konnten nicht geladen werden: ${error.message}`);
     $("updated").textContent = "Verbindung fehlgeschlagen";
-
   } finally {
     state.loading = false;
     $("refresh").disabled = false;
   }
 }
-
 /* =========================================
    FEHLERMELDUNGEN VERSTECKEN
    ========================================= */
-
 function showError(message) {
   const errors = $("notice").textContent
     ? $("notice").textContent.split("\n")
     : [];
-
   errors.push(message);
-
   $("notice").textContent = [...new Set(errors)].join("\n");
-
   $("info-button").classList.add("has-error");
 }
-
 function renderErrorDetails() {
   const staleFeeds = state.feeds.filter(f => f.stale);
-
   const messages = staleFeeds.map(feed =>
     `${feed.name}: ${feed.error || "Unbekannter Fehler"}`
   );
-
   $("notice").textContent = messages.length
     ? `Einige Kalender konnten nicht aktualisiert werden:\n${messages.join("\n")}\nDie zuletzt gespeicherten Termine bleiben erhalten.`
     : "";
-
   $("info-button").classList.toggle(
     "has-error",
     messages.length > 0
   );
 }
-
 $("info-button").addEventListener("click", () => {
   const details = $("error-details");
   const button = $("info-button");
-
   const open = details.hidden;
-
   details.hidden = !open;
   button.setAttribute("aria-expanded", String(open));
-
   if (open && !$("notice").textContent.trim()) {
     $("notice").textContent =
       "Keine Fehlermeldungen vorhanden. Der Kalenderstatus ist unauffällig.";
   }
 });
-
 /* =========================================
    RENDER-STEUERUNG
    ========================================= */
-
 function render() {
   const allUpcoming = getAllUpcomingEvents();
-
   $("event-count").textContent =
     `${allUpcoming.length} kommende Begegnungen und Termine`;
-
   if (state.page === "overview") {
     renderOverview();
   }
-
   if (state.page === "appointments") {
     renderAppointments();
   }
-
   if (state.page === "calendar") {
     renderMonth();
   }
-
   renderErrorDetails();
 }
-
 /* =========================================
    AKTUALISIEREN
    ========================================= */
-
 $("refresh").addEventListener("click", load);
-
 /* =========================================
    INITIALISIERUNG
    ========================================= */
-
 setPage("overview");
 load();
