@@ -1,12 +1,13 @@
+
 import ICAL from "ical.js";
 
 const FEEDS = [
-  { id: "herren1", name: "Herren 1", color: "#22c55e", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3114154&groupUrlId=523893" },
-  { id: "herren2", name: "Herren 2", color: "#facc15", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3117444&groupUrlId=524212" },
-  { id: "herren3", name: "Herren 3", color: "#a855f7", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3149543&groupUrlId=529837" },
-  { id: "jugend1", name: "Jugend 1", color: "#3b82f6", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3119831&groupUrlId=524312" },
-  { id: "jugend2", name: "Jugend 2", color: "#ef4444", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3163485&groupUrlId=524481" },
-  { id: "allgemein", name: "Allgemein", color: "#94a3b8", url: "https://p184-caldav.icloud.com/published/2/MjIzNjc1MzM0MjUyMjM2N-Dx2PQOUsVyFnlUSNl_6yWGh0XvFB_ECezSgovIzFlPnO7_cnzLeYzs5yoB9OoxXOQ7FyaEqiTrb4U7mYDVQz0" }
+  { id: "herren1", name: "Herren 1", color: "#22c55e", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3114154&groupUrlId=523893" },
+  { id: "herren2", name: "Herren 2", color: "#facc15", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3117444&groupUrlId=524212" },
+  { id: "herren3", name: "Herren 3", color: "#a855f7", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3149543&groupUrlId=529837" },
+  { id: "jugend1", name: "Jugend 1", color: "#3b82f6", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3119831&groupUrlId=524312" },
+  { id: "jugend2", name: "Jugend 2", color: "#ef4444", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3163485&groupUrlId=524481" },
+  { id: "allgemein", name: "Allgemein", color: "#94a3b8", provider: "icloud", url: "https://p184-caldav.icloud.com/published/2/MjIzNjc1MzM0MjUyMjM2N-Dx2PQOUsVyFnlUSNl_6yWGh0XvFB_ECezSgovIzFlPnO7_cnzLeYzs5yoB9OoxXOQ7FyaEqiTrb4U7mYDVQz0" }
 ];
 
 const CACHE_KEY = "bsc-calendar-events-v1";
@@ -23,10 +24,6 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 function unfoldICS(text) {
   return text.replace(/\r?\n[ \t]/g, "");
 }
-
-// =========================================
-// DATUM FORMATIEREN
-// =========================================
 
 function formatDateOnly(date) {
   return [
@@ -69,18 +66,17 @@ function parseFeed(feed, ics) {
       id: `${feed.id}-${event.uid || index}`,
       sourceId: feed.id,
       source: feed.name,
+      provider: feed.provider,
       color: feed.color,
 
       title: event.summary || "Termin",
       description: event.description || "",
       location: event.location || "",
 
-      // Ganztägige Termine als reines Kalenderdatum speichern
       start: allDay
         ? formatDateOnly(start)
         : jsStart.toISOString(),
 
-      // iCalendar-Enddatum bleibt exklusiv
       end: end && jsEnd && !Number.isNaN(jsEnd.getTime())
         ? (
             allDay
@@ -106,12 +102,10 @@ async function refreshCalendar(env) {
   const previous = previousRaw ? JSON.parse(previousRaw) : null;
 
   const oldEvents = previous?.events || [];
-  const oldFeeds = previous?.feeds || [];
 
   const results = [];
   let successfulUpdates = 0;
 
-  // Kalender nacheinander abrufen
   for (const feed of FEEDS) {
     try {
       const response = await fetch(feed.url, {
@@ -127,31 +121,34 @@ async function refreshCalendar(env) {
       const ics = await response.text();
       const events = parseFeed(feed, ics);
 
+      // Erfolgreich geladene Termine übernehmen
       results.push({
-  id: feed.id,
-  name: feed.name,
-  color: feed.color,
-  count: oldEventsForFeed.length,
-  stale: true,
-  error: error.message,
-  events: oldEventsForFeed
-});
+        id: feed.id,
+        name: feed.name,
+        color: feed.color,
+        provider: feed.provider,
+        count: events.length,
+        stale: false,
+        error: null,
+        events
+      });
 
       successfulUpdates++;
 
     } catch (error) {
       // Bei Fehlern bisherige Termine behalten
-      const oldFeed = oldFeeds.find(f => f.id === feed.id);
       const oldEventsForFeed = oldEvents.filter(
-        e => e.sourceId === feed.id
+        event => event.sourceId === feed.id
       );
 
       results.push({
         id: feed.id,
         name: feed.name,
         color: feed.color,
+        provider: feed.provider,
         count: oldEventsForFeed.length,
         stale: true,
+        error: error.message,
         events: oldEventsForFeed
       });
     }
@@ -167,7 +164,7 @@ async function refreshCalendar(env) {
 
     attemptedAt: new Date().toISOString(),
 
-    events: results.flatMap(r => r.events),
+    events: results.flatMap(result => result.events),
 
     feeds: results.map(({ events, ...feed }) => feed)
   };
@@ -204,10 +201,11 @@ export default {
     // Kalenderübersicht
     if (url.pathname === "/api/feeds") {
       return json(
-        FEEDS.map(({ id, name, color }) => ({
+        FEEDS.map(({ id, name, color, provider }) => ({
           id,
           name,
-          color
+          color,
+          provider
         }))
       );
     }
