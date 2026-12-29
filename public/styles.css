@@ -32,6 +32,10 @@ body {
     BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+body.modal-open {
+  overflow: hidden;
+}
+
 button {
   font: inherit;
   cursor: pointer;
@@ -739,6 +743,8 @@ h1 {
   color: var(--navy);
 }
 
+/* Klickbare Spiele im Kalender */
+
 .event {
   display: block;
   width: 100%;
@@ -753,8 +759,26 @@ h1 {
   font-size: 9px;
   font-weight: 700;
   line-height: 1.3;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.event:hover {
+  background: color-mix(in srgb, var(--event-color) 19%, white);
+  transform: none;
+}
+
+.event:active {
+  transform: scale(.98);
+}
+
+.event:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
 }
 
 .event-time {
@@ -766,6 +790,201 @@ h1 {
   color: var(--muted);
   font-size: 9px;
   font-weight: 700;
+}
+
+/* =========================================
+   SPIEL-DETAILKARTE / MODAL
+   ========================================= */
+
+.event-modal {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.event-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 24, 43, .58);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: modalFadeIn .18s ease-out;
+}
+
+.event-modal-card {
+  position: relative;
+  z-index: 1;
+
+  width: 100%;
+  max-width: 490px;
+  max-height: min(85vh, 650px);
+
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  border: 1px solid rgba(255,255,255,.65);
+  border-radius: 17px;
+  background: white;
+  box-shadow: 0 22px 70px rgba(0,0,0,.24);
+
+  animation: modalSlideIn .22s ease-out;
+}
+
+.event-modal-close {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 36px;
+  height: 36px;
+  padding: 0;
+
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(255,255,255,.95);
+  color: #536176;
+
+  font-size: 25px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.event-modal-close:hover {
+  background: #f0f3f8;
+  color: var(--navy);
+}
+
+.event-modal-color {
+  height: 8px;
+  background: var(--event-color);
+}
+
+.event-modal-body {
+  padding: 27px 27px 25px;
+}
+
+.event-modal-team {
+  margin-bottom: 10px;
+  padding-right: 42px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.event-modal-badge {
+  margin-bottom: 12px;
+}
+
+.event-modal-badge .match-badge {
+  padding: 5px 9px;
+  font-size: 10px;
+}
+
+#event-modal-title {
+  margin: 0 35px 23px 0;
+  color: var(--navy);
+  font-size: 22px;
+  font-weight: 850;
+  line-height: 1.3;
+  letter-spacing: -.35px;
+  overflow-wrap: anywhere;
+}
+
+.event-modal-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-top: 13px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.event-modal-icon {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #e9eef6;
+  font-size: 15px;
+}
+
+.event-modal-info > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.event-modal-label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.event-modal-info strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.event-modal-actions {
+  display: flex;
+  margin-top: 17px;
+}
+
+.event-modal-actions .maps-link {
+  justify-content: center;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+/* Animationen */
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* =========================================
@@ -1104,6 +1323,41 @@ h1 {
   .nav-item {
     font-size: 10px;
   }
+
+  /* Detailkarte auf Smartphones */
+
+  .event-modal {
+    align-items: center;
+    padding: 14px;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .event-modal-card {
+    max-width: 100%;
+    max-height: 88vh;
+    border-radius: 14px;
+  }
+
+  .event-modal-body {
+    padding: 23px 18px 19px;
+  }
+
+  #event-modal-title {
+    font-size: 19px;
+    margin-bottom: 19px;
+  }
+
+  .event-modal-info {
+    padding: 11px;
+    gap: 10px;
+  }
+
+  .event-modal-close {
+    top: 10px;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+  }
 }
 
 /* =========================================
@@ -1137,6 +1391,14 @@ h1 {
 
   .team-chip {
     font-size: 9px;
+  }
+
+  .event-modal {
+    padding: 9px;
+  }
+
+  .event-modal-body {
+    padding: 20px 14px 16px;
   }
 }
 
@@ -1212,7 +1474,8 @@ h1 {
   #refresh,
   #info-button,
   #error-details,
-  .print-button {
+  .print-button,
+  .event-modal {
     display: none !important;
     visibility: hidden !important;
   }
@@ -1283,7 +1546,6 @@ h1 {
     page-break-after: avoid !important;
   }
 
-  /* Jede Terminkarte möglichst vollständig auf einer Seite halten */
   .modern-event-card {
     display: flex !important;
     width: 100% !important;
