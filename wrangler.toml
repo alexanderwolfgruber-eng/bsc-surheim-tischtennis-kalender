@@ -14,3 +14,9 @@ crons = ["*/30 * * * *"]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = false
