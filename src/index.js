@@ -59,6 +59,9 @@ const LOCK_KEY = "bsc-calendar-refresh-lock";
 
 const REFRESH_INTERVAL = 60 * 60 * 1000;
 
+// Ergebnisse höchstens alle 6 Stunden abrufen
+const MATCH_RESULTS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
+
 // Wartezeit zwischen einzelnen Kalenderabrufen
 const REQUEST_DELAY = 5000;
 
@@ -66,7 +69,13 @@ const REQUEST_DELAY = 5000;
 const RATE_LIMIT_DELAY = 30 * 60 * 1000;
 
 // Maximale Dauer einer Aktualisierungssperre
-const LOCK_DURATION = 15 * 60;
+const LOCK_DURATION = 15 *  60;
+
+const RESULTS_URL =
+  "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/spielplan";
+
+const RESULTS_ROUTE_ID =
+  "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/spielplan";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -165,6 +174,225 @@ function parseFeed(feed, ics) {
 }
 
 /* =========================================
+   SPIELERGEBNISSE – HILFSFUNKTIONEN
+   ========================================= */
+
+function getTeamIdFromFeed(feed) {
+  const match = feed.url.match(/[?&]teamIds=(\d+)/);
+  return match ? match[1] : null;
+}
+
+function getEventDateKey(event) {
+  if (!event?.start) return null;
+
+  return String(event.start).slice(0, 10);
+}
+
+function getMeetingDateKey(meeting) {
+  if (!meeting?.date) return null;
+
+  return String(meeting.date).slice(0, 10);
+}
+
+/*
+ * Erstellt eine Zuordnung:
+ *
+ * Herren 1 + Datum -> Ergebnis
+ * Herren 2 + Datum -> Ergebnis
+ * Herren 3 + Datum -> Ergebnis
+ * Jugend 1 + Datum -> Ergebnis
+ * Jugend 2 + Datum -> Ergebnis
+ */
+
+function buildMatchResultMap(meetings) {
+  const resultMap = {};
+
+  const teamIdToFeed = new Map();
+
+  FEEDS
+    .filter(feed => feed.provider === "mytischtennis")
+    .forEach(feed => {
+      const teamId = getTeamIdFromFeed(feed);
+
+      if (teamId) {
+        teamIdToFeed.set(teamId, feed.id);
+      }
+    });
+
+  for (const meeting of meetings) {
+    if (!meeting || typeof meeting !== "object") {
+      continue;
+    }
+
+    const state = String(meeting.state || "").toLowerCase();
+
+    const isComplete =
+      state === "done" ||
+      meeting.is_meeting_complete === true;
+
+    if (!isComplete) {
+      continue;
+    }
+
+    const homeScore = String(meeting.matches_won ?? "").trim();
+    const awayScore = String(meeting.matches_lost ?? "").trim();
+
+    if (
+      !/^\d+$/.test(homeScore) ||
+      !/^\d+$/.test(awayScore)
+    ) {
+      continue;
+    }
+
+    const dateKey = getMeetingDateKey(meeting);
+
+    if (!dateKey) {
+      continue;
+    }
+
+    const homeTeamId = String(meeting.team_home_id || "");
+    const awayTeamId = String(meeting.team_away_id || "");
+
+    const homeFeedId = teamIdToFeed.get(homeTeamId);
+    const awayFeedId = teamIdToFeed.get(awayTeamId);
+
+    const result = `${homeScore}:${awayScore}`;
+
+    const resultData = {
+      result,
+      homeTeam: meeting.team_home || "",
+      awayTeam: meeting.team_away || "",
+      meetingId: meeting.meeting_id || null,
+      date: dateKey
+    };
+
+    if (homeFeedId) {
+      resultMap[`${homeFeedId}|${dateKey}`] = resultData;
+    }
+
+    if (awayFeedId) {
+      resultMap[`${awayFeedId}|${dateKey}`] = resultData;
+    }
+  }
+
+  return resultMap;
+}
+
+/* =========================================
+   SPIELERGEBNISSE ABRUFEN
+   ========================================= */
+
+async function refreshMatchResults(previous) {
+  const oldResults = previous?.matchResults || {};
+  const oldUpdatedAt = previous?.matchResultsUpdatedAt || null;
+  const oldAttemptedAt = previous?.matchResultsAttemptedAt || null;
+
+  const now = Date.now();
+
+  // Ergebnisabfrage nur alle 6 Stunden
+  if (
+    oldAttemptedAt &&
+    now - new Date(oldAttemptedAt).getTime()
+      < MATCH_RESULTS_REFRESH_INTERVAL
+  ) {
+    return {
+      matchResults: oldResults,
+      matchResultsUpdatedAt: oldUpdatedAt,
+      matchResultsAttemptedAt: oldAttemptedAt,
+      matchResultsError: previous?.matchResultsError || null
+    };
+  }
+
+  try {
+    const url = new URL(RESULTS_URL);
+
+    url.searchParams.set("_data", RESULTS_ROUTE_ID);
+
+    const response = await fetch(url.toString(), {
+      headers: {
+        "user-agent": "BSC-Surheim-Kalender/2.0",
+        "accept": "application/json, text/plain, */*"
+      },
+      signal: AbortSignal.timeout(20000)
+    });
+
+    if (response.status === 429) {
+      throw new Error("HTTP 429 – MyTischtennis begrenzt die Ergebnisabfrage.");
+    }
+
+    if (!response.ok) {
+      throw new Error(`Ergebnisabfrage: HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const meetings =
+      data?.data?.meetings ||
+      data?.meetings ||
+      [];
+
+    if (!Array.isArray(meetings)) {
+      throw new Error("Unerwartetes Format der Ergebnisdaten.");
+    }
+
+    const matchResults = buildMatchResultMap(meetings);
+
+    // Leere Antworten nicht als erfolgreiche Aktualisierung übernehmen
+    if (!Object.keys(matchResults).length && Object.keys(oldResults).length) {
+      throw new Error("Die Ergebnisabfrage lieferte keine verwertbaren Ergebnisse.");
+    }
+
+    return {
+      matchResults,
+      matchResultsUpdatedAt: new Date().toISOString(),
+      matchResultsAttemptedAt: new Date().toISOString(),
+      matchResultsError: null
+    };
+
+  } catch (error) {
+    return {
+      matchResults: oldResults,
+      matchResultsUpdatedAt: oldUpdatedAt,
+      matchResultsAttemptedAt: new Date().toISOString(),
+      matchResultsError: error.message || "Ergebnisse konnten nicht geladen werden."
+    };
+  }
+}
+
+/* =========================================
+   ERGEBNISSE DEN TERMINEINTRÄGEN ZUORDNEN
+   ========================================= */
+
+function attachMatchResults(events, matchResults) {
+  return events.map(event => {
+    if (event.provider !== "mytischtennis") {
+      return event;
+    }
+
+    const dateKey = getEventDateKey(event);
+
+    if (!dateKey) {
+      return event;
+    }
+
+    const key = `${event.sourceId}|${dateKey}`;
+    const resultData = matchResults?.[key];
+
+    if (!resultData) {
+      return event;
+    }
+
+    return {
+      ...event,
+      result: resultData.result,
+      matchHome: resultData.homeTeam,
+      matchAway: resultData.awayTeam,
+      meetingId: resultData.meetingId
+    };
+  });
+}
+
+/* =========================================
    RETRY-AFTER AUSLESEN
    ========================================= */
 
@@ -213,7 +441,6 @@ async function refreshFeed(feed, previous) {
   const oldFeed = getOldFeed(previous, feed.id);
   const oldEvents = getOldEvents(previous, feed.id);
 
-  // Bestehende Sperrfrist beachten
   if (
     oldFeed.retryAfter &&
     now < oldFeed.retryAfter
@@ -262,7 +489,6 @@ async function refreshFeed(feed, previous) {
     }
 
     const ics = await response.text();
-
     const events = parseFeed(feed, ics);
 
     return {
@@ -310,21 +536,29 @@ async function refreshCalendar(env) {
   for (let i = 0; i < FEEDS.length; i++) {
     const feed = FEEDS[i];
 
-    // Allgemeiner iCloud-Kalender wird ebenfalls
-    // nacheinander abgerufen.
     const result = await refreshFeed(feed, previous);
 
     results.push(result);
 
-    // Abstand zwischen den Abrufen
     if (i < FEEDS.length - 1) {
       await sleep(REQUEST_DELAY);
     }
   }
 
+  // Ergebnisse separat und mit eigenem Cache abrufen
+  const resultData = await refreshMatchResults(previous);
+
   const successfulUpdates = results.filter(
     result => !result.stale
   ).length;
+
+  const allEvents = results.flatMap(result => result.events);
+
+  // Ergebnisse an die passenden Kalendertermine anhängen
+  const eventsWithResults = attachMatchResults(
+    allEvents,
+    resultData.matchResults
+  );
 
   const oldUpdatedAt = previous?.updatedAt || null;
 
@@ -337,13 +571,16 @@ async function refreshCalendar(env) {
 
     successfulUpdates,
 
-    events: results.flatMap(result => result.events),
+    matchResults: resultData.matchResults,
+    matchResultsUpdatedAt: resultData.matchResultsUpdatedAt,
+    matchResultsAttemptedAt: resultData.matchResultsAttemptedAt,
+    matchResultsError: resultData.matchResultsError,
+
+    events: eventsWithResults,
 
     feeds: results.map(({ events, ...feed }) => feed)
   };
 
-  // Auch Fehlerstatus speichern.
-  // Die bisherigen Termine bleiben erhalten.
   await env.CALENDAR_CACHE.put(
     CACHE_KEY,
     JSON.stringify(payload)
@@ -363,7 +600,6 @@ async function safeRefresh(env, force = false) {
     ? JSON.parse(previousRaw)
     : null;
 
-  // Bereits eine Aktualisierung aktiv?
   const existingLock = await env.CALENDAR_CACHE.get(LOCK_KEY);
 
   if (existingLock) {
@@ -375,7 +611,6 @@ async function safeRefresh(env, force = false) {
     };
   }
 
-  // Nicht häufiger als einmal pro Stunde aktualisieren
   if (
     !force &&
     previous?.attemptedAt &&
@@ -385,7 +620,6 @@ async function safeRefresh(env, force = false) {
     return previous;
   }
 
-  // Aktualisierungssperre setzen
   await env.CALENDAR_CACHE.put(
     LOCK_KEY,
     "running",
@@ -433,7 +667,6 @@ export default {
     if (url.pathname === "/api/events") {
       let raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
 
-      // Erstmalige Befüllung
       if (!raw) {
         const payload = await safeRefresh(env, true);
         return json(payload);
