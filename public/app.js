@@ -1,3 +1,4 @@
+
 /* =========================================
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
@@ -9,6 +10,7 @@ const state = {
   date: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   page: "overview",
   homeOnly: false,
+  appointmentFilter: "upcoming",
   loading: false
 };
 
@@ -118,6 +120,21 @@ function isUpcoming(e) {
   return start >= new Date();
 }
 
+function isPast(e) {
+  const start = getEventStart(e);
+
+  if (!start || Number.isNaN(start.getTime())) {
+    return false;
+  }
+
+  if (e.allDay) {
+    const end = getEventEnd(e);
+    return end ? end <= startOfToday() : start < startOfToday();
+  }
+
+  return start < new Date();
+}
+
 function eventOccursOnDay(e, day) {
   const start = getEventStart(e);
 
@@ -158,9 +175,10 @@ function eventDateLabel(e) {
   return `${fmtDate.format(start)} bis ${fmtShortDate.format(lastDay)}`;
 }
 
-function sortEvents(events) {
+function sortEvents(events, descending = false) {
   return [...events].sort((a, b) => {
-    return getEventStart(a) - getEventStart(b);
+    const difference = getEventStart(a) - getEventStart(b);
+    return descending ? -difference : difference;
   });
 }
 
@@ -324,6 +342,29 @@ function getUpcomingEvents() {
   );
 }
 
+function getPastEvents() {
+  return sortEvents(
+    state.events.filter(e =>
+      isPast(e) && matchesFilters(e)
+    ),
+    true
+  );
+}
+
+function getAppointmentEvents() {
+  if (state.appointmentFilter === "past") {
+    return getPastEvents();
+  }
+
+  if (state.appointmentFilter === "all") {
+    return sortEvents(
+      state.events.filter(matchesFilters)
+    );
+  }
+
+  return getUpcomingEvents();
+}
+
 function getAllUpcomingEvents() {
   return sortEvents(
     state.events.filter(isUpcoming)
@@ -484,8 +525,10 @@ function renderTeamOverview() {
       state.selected.clear();
       state.selected.add(id);
       state.homeOnly = false;
+      state.appointmentFilter = "upcoming";
 
       renderFilters();
+      renderAppointmentFilter();
       setPage("appointments");
     });
   });
@@ -647,8 +690,10 @@ $("stat-upcoming").addEventListener("click", () => {
   );
 
   state.homeOnly = false;
+  state.appointmentFilter = "upcoming";
 
   renderFilters();
+  renderAppointmentFilter();
   setPage("appointments");
 });
 
@@ -660,8 +705,10 @@ $("stat-week").addEventListener("click", () => {
   );
 
   state.homeOnly = false;
+  state.appointmentFilter = "upcoming";
 
   renderFilters();
+  renderAppointmentFilter();
   setPage("appointments");
 });
 
@@ -771,6 +818,42 @@ function setGroupSelection(group) {
 }
 
 /* =========================================
+   NEUER FILTER – KOMMENDE / VERGANGENE / ALLE
+   ========================================= */
+
+function renderAppointmentFilter() {
+  const container = $("appointment-filter");
+
+  if (!container) return;
+
+  const options = [
+    { id: "upcoming", label: "Kommende" },
+    { id: "past", label: "Vergangene" },
+    { id: "all", label: "Alle" }
+  ];
+
+  container.innerHTML = options.map(option => `
+    <button
+      type="button"
+      class="appointment-filter-button ${state.appointmentFilter === option.id ? "active" : ""}"
+      data-appointment-filter="${option.id}"
+      aria-pressed="${state.appointmentFilter === option.id}"
+    >
+      ${option.label}
+    </button>
+  `).join("");
+
+  container.querySelectorAll("[data-appointment-filter]").forEach(button => {
+    button.addEventListener("click", () => {
+      state.appointmentFilter = button.dataset.appointmentFilter;
+
+      renderAppointmentFilter();
+      render();
+    });
+  });
+}
+
+/* =========================================
    GRUPPENFILTER – TERMINE
    ========================================= */
 
@@ -845,8 +928,12 @@ function renderEventCard(e) {
     `
     : "";
 
-  const mapsLink = isMyTischtennis && !home
+  const mapsLink = isMyTischtennis && !home && !isPast(e)
     ? renderMapsLink(e.location)
+    : "";
+
+  const pastLabel = isPast(e)
+    ? `<span class="past-event-label">VERGANGEN</span>`
     : "";
 
   return `
@@ -863,6 +950,7 @@ function renderEventCard(e) {
           </div>
 
           ${getMatchBadge(e)}
+          ${pastLabel}
         </div>
 
         <strong class="event-title">
@@ -906,7 +994,13 @@ function getPrintFilterDescription() {
     ? "Nur Heimspiele"
     : "Heim- und Auswärtsspiele";
 
-  return `${teamText} · ${homeText}`;
+  const timeText = {
+    upcoming: "Kommende Termine",
+    past: "Vergangene Termine",
+    all: "Alle Termine"
+  }[state.appointmentFilter];
+
+  return `${teamText} · ${homeText} · ${timeText}`;
 }
 
 function ensurePrintElements() {
@@ -928,7 +1022,7 @@ function ensurePrintElements() {
     printButton.addEventListener("click", () => {
       if (state.page !== "appointments") return;
 
-      const events = getUpcomingEvents();
+      const events = getAppointmentEvents();
 
       if (!events.length) {
         alert("Es gibt keine Termine zum Drucken.");
@@ -977,22 +1071,36 @@ function ensurePrintElements() {
 }
 
 /* =========================================
-   ZUKÜNFTIGE TERMINE
+   TERMINLISTE
    ========================================= */
 
 function renderAppointments() {
-  const events = getUpcomingEvents();
+  const events = getAppointmentEvents();
   const container = $("appointments-list");
 
+  const descriptions = {
+    upcoming: "kommende",
+    past: "vergangene",
+    all: "gesamte"
+  };
+
+  const label = descriptions[state.appointmentFilter];
+
   $("appointments-description").textContent =
-    `${events.length} zukünftige ${events.length === 1 ? "Begegnung" : "Begegnungen"}`;
+    `${events.length} ${label} ${events.length === 1 ? "Begegnung" : "Begegnungen"}`;
 
   ensurePrintElements();
 
   if (!events.length) {
+    const message = {
+      upcoming: "Keine kommenden Termine gefunden",
+      past: "Keine vergangenen Termine gefunden",
+      all: "Keine Termine gefunden"
+    }[state.appointmentFilter];
+
     container.innerHTML = `
       <div class="empty">
-        <strong>Keine kommenden Termine gefunden</strong>
+        <strong>${message}</strong>
         <span>Ändere deine Filter oder schau später wieder vorbei.</span>
       </div>
     `;
@@ -1171,7 +1279,7 @@ function openEventDetails(event, trigger) {
     `
     : "";
 
-  const mapsLink = isMatch && !home
+  const mapsLink = isMatch && !home && !isPast(event)
     ? renderMapsLink(event.location)
     : "";
 
@@ -1317,8 +1425,10 @@ $("week-all").addEventListener("click", () => {
   );
 
   state.homeOnly = false;
+  state.appointmentFilter = "upcoming";
 
   renderFilters();
+  renderAppointmentFilter();
   setPage("appointments");
 });
 
@@ -1366,6 +1476,7 @@ async function load() {
     }
 
     renderFilters();
+    renderAppointmentFilter();
     render();
 
     $("updated").textContent = data.updatedAt
@@ -1470,5 +1581,6 @@ $("refresh").addEventListener("click", load);
    INITIALISIERUNG
    ========================================= */
 
+renderAppointmentFilter();
 setPage("overview");
 load();
