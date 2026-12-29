@@ -286,6 +286,43 @@ function getMatchBadge(event) {
 }
 
 /* =========================================
+   ERGEBNISANZEIGE
+   ========================================= */
+
+function renderMatchResult(event) {
+  if (
+    !isMyTischtennisEvent(event) ||
+    !isPast(event) ||
+    !event.result
+  ) {
+    return "";
+  }
+
+  return `
+    <div
+      class="match-result"
+      style="
+        display:inline-flex;
+        align-items:center;
+        gap:7px;
+        margin-top:10px;
+        padding:7px 12px;
+        border-radius:8px;
+        background:#ecfdf5;
+        color:#166534;
+        font-size:14px;
+        font-weight:700;
+      "
+    >
+      <span>ERGEBNIS</span>
+      <span style="font-size:17px;">
+        ${escapeHTML(event.result)}
+      </span>
+    </div>
+  `;
+}
+
+/* =========================================
    GOOGLE MAPS
    ========================================= */
 
@@ -333,8 +370,6 @@ function getUpcomingMyTischtennisEvents() {
     )
   );
 }
-
-/* NEU: ALLE VERGANGENEN TISCHTENNISSPIELE */
 
 function getPastMyTischtennisEvents() {
   return sortEvents(
@@ -709,8 +744,6 @@ $("stat-upcoming").addEventListener("click", () => {
   setPage("appointments");
 });
 
-/* NEU: KLICK AUF VERGANGENE SPIELE */
-
 $("stat-week").addEventListener("click", () => {
   state.selected = new Set(
     state.feeds
@@ -832,7 +865,7 @@ function setGroupSelection(group) {
 }
 
 /* =========================================
-   NEUER FILTER – KOMMENDE / VERGANGENE / ALLE
+   FILTER – KOMMENDE / VERGANGENE / ALLE
    ========================================= */
 
 function renderAppointmentFilter() {
@@ -976,6 +1009,8 @@ function renderEventCard(e) {
             ◷ ${escapeHTML(dateText)}
           </span>
         </div>
+
+        ${renderMatchResult(e)}
 
         ${location}
 
@@ -1305,6 +1340,21 @@ function openEventDetails(event, trigger) {
     `
     : "";
 
+  const resultInfo =
+    isMatch && isPast(event) && event.result
+      ? `
+        <div class="event-modal-info">
+          <span class="event-modal-icon">🏓</span>
+          <div>
+            <span class="event-modal-label">Endergebnis</span>
+            <strong style="font-size:22px;color:#166534;">
+              ${escapeHTML(event.result)}
+            </strong>
+          </div>
+        </div>
+      `
+      : "";
+
   content.innerHTML = `
     <div
       class="event-modal-color"
@@ -1332,6 +1382,8 @@ function openEventDetails(event, trigger) {
           <strong>${escapeHTML(dateText)}</strong>
         </div>
       </div>
+
+      ${resultInfo}
 
       ${location}
 
