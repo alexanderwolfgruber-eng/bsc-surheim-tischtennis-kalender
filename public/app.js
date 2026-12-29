@@ -77,6 +77,33 @@ function getEventEnd(e) {
   return parseEventDate(e.end);
 }
 
+/* NEU: Start- und Endzeit formatieren */
+
+function getEventTimeLabel(e) {
+  const start = getEventStart(e);
+
+  if (!start) return "";
+
+  if (e.allDay) {
+    return "Ganztägig";
+  }
+
+  const startTime = fmtTime.format(start);
+  const end = e.end ? getEventEnd(e) : null;
+
+  if (
+    !end ||
+    Number.isNaN(end.getTime()) ||
+    !sameDay(start, end)
+  ) {
+    return `${startTime} Uhr`;
+  }
+
+  const endTime = fmtTime.format(end);
+
+  return `${startTime}–${endTime} Uhr`;
+}
+
 function startOfToday() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -413,7 +440,14 @@ function renderTeamOverview() {
     return;
   }
 
-  container.innerHTML = state.feeds.map(feed => {
+  /* Allgemein wird nur hier ausgeblendet */
+
+  const teamFeeds = state.feeds.filter(feed =>
+    getFeedGroup(feed) === "men" ||
+    getFeedGroup(feed) === "youth"
+  );
+
+  container.innerHTML = teamFeeds.map(feed => {
     const count = state.events.filter(e =>
       e.sourceId === feed.id && isUpcoming(e)
     ).length;
@@ -485,9 +519,7 @@ function renderWeekOverview() {
     const start = getEventStart(e);
 
     const date = fmtShortDate.format(start);
-    const time = e.allDay
-      ? "Ganztägig"
-      : fmtTime.format(start) + " Uhr";
+    const time = getEventTimeLabel(e);
 
     return `
       <article class="week-event">
@@ -711,7 +743,7 @@ function renderEventCard(e) {
 
   const dateText = e.allDay
     ? `Ganztägig · ${eventDateLabel(e)}`
-    : fmtTime.format(d) + " Uhr";
+    : getEventTimeLabel(e);
 
   const isMyTischtennis = isMyTischtennisEvent(e);
   const home = isMyTischtennis && isHome(e);
