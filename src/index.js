@@ -1,25 +1,90 @@
 
 import ICAL from "ical.js";
 
+/* =========================================
+   BSC SURHEIM – KALENDER BACKEND
+   ========================================= */
+
 const FEEDS = [
-  { id: "herren1", name: "Herren 1", color: "#22c55e", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3114154&groupUrlId=523893" },
-  { id: "herren2", name: "Herren 2", color: "#facc15", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3117444&groupUrlId=524212" },
-  { id: "herren3", name: "Herren 3", color: "#a855f7", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3149543&groupUrlId=529837" },
-  { id: "jugend1", name: "Jugend 1", color: "#3b82f6", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3119831&groupUrlId=524312" },
-  { id: "jugend2", name: "Jugend 2", color: "#ef4444", provider: "mytischtennis", url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3163485&groupUrlId=524481" },
-  { id: "allgemein", name: "Allgemein", color: "#94a3b8", provider: "icloud", url: "https://p184-caldav.icloud.com/published/2/MjIzNjc1MzM0MjUyMjM2N-Dx2PQOUsVyFnlUSNl_6yWGh0XvFB_ECezSgovIzFlPnO7_cnzLeYzs5yoB9OoxXOQ7FyaEqiTrb4U7mYDVQz0" }
+  {
+    id: "herren1",
+    name: "Herren 1",
+    color: "#22c55e",
+    provider: "mytischtennis",
+    url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3114154&groupUrlId=523893"
+  },
+  {
+    id: "herren2",
+    name: "Herren 2",
+    color: "#facc15",
+    provider: "mytischtennis",
+    url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3117444&groupUrlId=524212"
+  },
+  {
+    id: "herren3",
+    name: "Herren 3",
+    color: "#a855f7",
+    provider: "mytischtennis",
+    url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3149543&groupUrlId=529837"
+  },
+  {
+    id: "jugend1",
+    name: "Jugend 1",
+    color: "#3b82f6",
+    provider: "mytischtennis",
+    url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3119831&groupUrlId=524312"
+  },
+  {
+    id: "jugend2",
+    name: "Jugend 2",
+    color: "#ef4444",
+    provider: "mytischtennis",
+    url: "https://www.mytischtennis.de/community/exportICSCalendar?teamIds=3163485&groupUrlId=524481"
+  },
+  {
+    id: "allgemein",
+    name: "Allgemein",
+    color: "#94a3b8",
+    provider: "icloud",
+    url: "https://p184-caldav.icloud.com/published/2/MjIzNjc1MzM0MjUyMjM2N-Dx2PQOUsVyFnlUSNl_6yWGh0XvFB_ECezSgovIzFlPnO7_cnzLeYzs5yoB9OoxXOQ7FyaEqiTrb4U7mYDVQz0"
+  }
 ];
 
-const CACHE_KEY = "bsc-calendar-events-v1";
+/* =========================================
+   EINSTELLUNGEN
+   ========================================= */
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status,
-  headers: {
-    "content-type": "application/json; charset=utf-8",
-    "access-control-allow-origin": "*",
-    "cache-control": "public, max-age=60"
-  }
-});
+const CACHE_KEY = "bsc-calendar-events-v1";
+const LOCK_KEY = "bsc-calendar-refresh-lock";
+
+const REFRESH_INTERVAL = 60 * 60 * 1000;
+
+// Wartezeit zwischen einzelnen Kalenderabrufen
+const REQUEST_DELAY = 5000;
+
+// Standardwartezeit nach HTTP 429
+const RATE_LIMIT_DELAY = 30 * 60 * 1000;
+
+// Maximale Dauer einer Aktualisierungssperre
+const LOCK_DURATION = 15 * 60;
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "access-control-allow-origin": "*",
+      "cache-control": "public, max-age=60"
+    }
+  });
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/* =========================================
+   ICS EINLESEN
+   ========================================= */
 
 function unfoldICS(text) {
   return text.replace(/\r?\n[ \t]/g, "");
@@ -33,14 +98,18 @@ function formatDateOnly(date) {
   ].join("-");
 }
 
-// =========================================
-// ICS-KALENDER EINLESEN
-// =========================================
-
 function parseFeed(feed, ics) {
-  const root = new ICAL.Component(ICAL.parse(unfoldICS(ics)));
+  if (!ics.includes("BEGIN:VCALENDAR")) {
+    throw new Error("Ungültige Kalenderdatei");
+  }
 
-  return root.getAllSubcomponents("vevent").map((component, index) => {
+  const root = new ICAL.Component(
+    ICAL.parse(unfoldICS(ics))
+  );
+
+  const components = root.getAllSubcomponents("vevent");
+
+  return components.map((component, index) => {
     const event = new ICAL.Event(component);
 
     const start = event.startDate;
@@ -57,9 +126,11 @@ function parseFeed(feed, ics) {
       return null;
     }
 
-    const get = (name) => {
+    const get = name => {
       const prop = component.getFirstProperty(name);
-      return prop ? String(prop.getFirstValue() ?? "") : "";
+      return prop
+        ? String(prop.getFirstValue() ?? "")
+        : "";
     };
 
     return {
@@ -93,96 +164,244 @@ function parseFeed(feed, ics) {
   }).filter(Boolean);
 }
 
-// =========================================
-// KALENDER AKTUALISIEREN
-// =========================================
+/* =========================================
+   RETRY-AFTER AUSLESEN
+   ========================================= */
+
+function getRetryAfter(response) {
+  const header = response.headers.get("Retry-After");
+
+  if (header) {
+    const seconds = Number(header);
+
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Date.now() + seconds * 1000;
+    }
+
+    const date = Date.parse(header);
+
+    if (Number.isFinite(date) && date > Date.now()) {
+      return date;
+    }
+  }
+
+  return Date.now() + RATE_LIMIT_DELAY;
+}
+
+/* =========================================
+   VORHANDENE TERMINE BEHALTEN
+   ========================================= */
+
+function getOldEvents(previous, feedId) {
+  return (previous?.events || []).filter(
+    event => event.sourceId === feedId
+  );
+}
+
+function getOldFeed(previous, feedId) {
+  return (previous?.feeds || []).find(
+    feed => feed.id === feedId
+  ) || {};
+}
+
+/* =========================================
+   EINZELNEN KALENDER ABRUFEN
+   ========================================= */
+
+async function refreshFeed(feed, previous) {
+  const now = Date.now();
+  const oldFeed = getOldFeed(previous, feed.id);
+  const oldEvents = getOldEvents(previous, feed.id);
+
+  // Bestehende Sperrfrist beachten
+  if (
+    oldFeed.retryAfter &&
+    now < oldFeed.retryAfter
+  ) {
+    return {
+      ...oldFeed,
+      id: feed.id,
+      name: feed.name,
+      color: feed.color,
+      provider: feed.provider,
+      count: oldEvents.length,
+      stale: true,
+      error: "Wartezeit nach HTTP 429. Erneuter Versuch später.",
+      events: oldEvents
+    };
+  }
+
+  try {
+    const response = await fetch(feed.url, {
+      headers: {
+        "user-agent": "BSC-Surheim-Kalender/2.0",
+        "accept": "text/calendar, text/plain;q=0.9"
+      },
+      signal: AbortSignal.timeout(20000)
+    });
+
+    if (response.status === 429) {
+      const retryAfter = getRetryAfter(response);
+
+      return {
+        id: feed.id,
+        name: feed.name,
+        color: feed.color,
+        provider: feed.provider,
+        count: oldEvents.length,
+        stale: true,
+        error: "HTTP 429 – MyTischtennis begrenzt die Anfragen.",
+        retryAfter,
+        lastSuccessAt: oldFeed.lastSuccessAt || null,
+        events: oldEvents
+      };
+    }
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const ics = await response.text();
+
+    const events = parseFeed(feed, ics);
+
+    return {
+      id: feed.id,
+      name: feed.name,
+      color: feed.color,
+      provider: feed.provider,
+      count: events.length,
+      stale: false,
+      error: null,
+      retryAfter: null,
+      lastSuccessAt: new Date().toISOString(),
+      events
+    };
+
+  } catch (error) {
+    return {
+      id: feed.id,
+      name: feed.name,
+      color: feed.color,
+      provider: feed.provider,
+      count: oldEvents.length,
+      stale: true,
+      error: error.message || "Unbekannter Fehler",
+      retryAfter: oldFeed.retryAfter || null,
+      lastSuccessAt: oldFeed.lastSuccessAt || null,
+      events: oldEvents
+    };
+  }
+}
+
+/* =========================================
+   ALLE KALENDER AKTUALISIEREN
+   ========================================= */
 
 async function refreshCalendar(env) {
   const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
-  const previous = previousRaw ? JSON.parse(previousRaw) : null;
 
-  const oldEvents = previous?.events || [];
+  const previous = previousRaw
+    ? JSON.parse(previousRaw)
+    : null;
 
   const results = [];
-  let successfulUpdates = 0;
 
-  for (const feed of FEEDS) {
-    try {
-      const response = await fetch(feed.url, {
-        headers: {
-          "user-agent": "BSC-Surheim-Kalender/1.0"
-        }
-      });
+  for (let i = 0; i < FEEDS.length; i++) {
+    const feed = FEEDS[i];
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+    // Allgemeiner iCloud-Kalender wird ebenfalls
+    // nacheinander abgerufen.
+    const result = await refreshFeed(feed, previous);
 
-      const ics = await response.text();
-      const events = parseFeed(feed, ics);
+    results.push(result);
 
-      // Erfolgreich geladene Termine übernehmen
-      results.push({
-        id: feed.id,
-        name: feed.name,
-        color: feed.color,
-        provider: feed.provider,
-        count: events.length,
-        stale: false,
-        error: null,
-        events
-      });
-
-      successfulUpdates++;
-
-    } catch (error) {
-      // Bei Fehlern bisherige Termine behalten
-      const oldEventsForFeed = oldEvents.filter(
-        event => event.sourceId === feed.id
-      );
-
-      results.push({
-        id: feed.id,
-        name: feed.name,
-        color: feed.color,
-        provider: feed.provider,
-        count: oldEventsForFeed.length,
-        stale: true,
-        error: error.message,
-        events: oldEventsForFeed
-      });
+    // Abstand zwischen den Abrufen
+    if (i < FEEDS.length - 1) {
+      await sleep(REQUEST_DELAY);
     }
-
-    // Kleine Pause zwischen den Anfragen
-    await new Promise(resolve => setTimeout(resolve, 1000));
   }
+
+  const successfulUpdates = results.filter(
+    result => !result.stale
+  ).length;
+
+  const oldUpdatedAt = previous?.updatedAt || null;
 
   const payload = {
     updatedAt: successfulUpdates > 0
       ? new Date().toISOString()
-      : previous?.updatedAt || null,
+      : oldUpdatedAt,
 
     attemptedAt: new Date().toISOString(),
+
+    successfulUpdates,
 
     events: results.flatMap(result => result.events),
 
     feeds: results.map(({ events, ...feed }) => feed)
   };
 
-  // Nur speichern, wenn mindestens ein Kalender erfolgreich geladen wurde
-  if (successfulUpdates > 0 || !previous) {
-    await env.CALENDAR_CACHE.put(
-      CACHE_KEY,
-      JSON.stringify(payload)
-    );
-  }
+  // Auch Fehlerstatus speichern.
+  // Die bisherigen Termine bleiben erhalten.
+  await env.CALENDAR_CACHE.put(
+    CACHE_KEY,
+    JSON.stringify(payload)
+  );
 
   return payload;
 }
 
-// =========================================
-// CLOUDFLARE WORKER
-// =========================================
+/* =========================================
+   AKTUALISIERUNG MIT SPERRSCHUTZ
+   ========================================= */
+
+async function safeRefresh(env, force = false) {
+  const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+
+  const previous = previousRaw
+    ? JSON.parse(previousRaw)
+    : null;
+
+  // Bereits eine Aktualisierung aktiv?
+  const existingLock = await env.CALENDAR_CACHE.get(LOCK_KEY);
+
+  if (existingLock) {
+    return previous || {
+      updatedAt: null,
+      attemptedAt: null,
+      events: [],
+      feeds: []
+    };
+  }
+
+  // Nicht häufiger als einmal pro Stunde aktualisieren
+  if (
+    !force &&
+    previous?.attemptedAt &&
+    Date.now() - new Date(previous.attemptedAt).getTime()
+      < REFRESH_INTERVAL
+  ) {
+    return previous;
+  }
+
+  // Aktualisierungssperre setzen
+  await env.CALENDAR_CACHE.put(
+    LOCK_KEY,
+    "running",
+    { expirationTtl: LOCK_DURATION }
+  );
+
+  try {
+    return await refreshCalendar(env);
+  } finally {
+    await env.CALENDAR_CACHE.delete(LOCK_KEY);
+  }
+}
+
+/* =========================================
+   CLOUDFLARE WORKER
+   ========================================= */
 
 export default {
   async fetch(request, env, ctx) {
@@ -198,7 +417,7 @@ export default {
       });
     }
 
-    // Kalenderübersicht
+    // Mannschaften
     if (url.pathname === "/api/feeds") {
       return json(
         FEEDS.map(({ id, name, color, provider }) => ({
@@ -216,14 +435,14 @@ export default {
 
       // Erstmalige Befüllung
       if (!raw) {
-        const payload = await refreshCalendar(env);
+        const payload = await safeRefresh(env, true);
         return json(payload);
       }
 
       return json(JSON.parse(raw));
     }
 
-    // Statische Website ausliefern
+    // Statische Website
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
@@ -235,6 +454,8 @@ export default {
 
   // Automatische Aktualisierung
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(refreshCalendar(env));
+    ctx.waitUntil(
+      safeRefresh(env)
+    );
   }
 };
