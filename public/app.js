@@ -404,48 +404,6 @@ function updateViewVisibility() {
 }
 
 // =========================================
-// MONATSNAVIGATION
-// =========================================
-
-function renderMonthShortcuts() {
-  const months = [];
-
-  for (let offset = -3; offset <= 3; offset++) {
-    const d = new Date(
-      state.date.getFullYear(),
-      state.date.getMonth() + offset,
-      1
-    );
-
-    months.push(`
-      <button
-        data-offset="${offset}"
-        class="${offset === 0 ? "active" : ""}"
-      >
-        ${new Intl.DateTimeFormat("de-DE", {
-          month: "short",
-          year: "numeric"
-        }).format(d)}
-      </button>
-    `);
-  }
-
-  $("month-shortcuts").innerHTML = months.join("");
-
-  $("month-shortcuts").querySelectorAll("button").forEach(button => {
-    button.addEventListener("click", () => {
-      state.date = new Date(
-        state.date.getFullYear(),
-        state.date.getMonth() + Number(button.dataset.offset),
-        1
-      );
-
-      render();
-    });
-  });
-}
-
-// =========================================
 // TERMIN-KARTEN MONATSANSICHT
 // =========================================
 
@@ -572,7 +530,6 @@ function renderList(events) {
         `
         : "";
 
-      // Maps ausschließlich bei MyTischtennis-Auswärtsspielen
       const mapsLink = isMyTischtennis && !home
         ? renderMapsLink(e.location)
         : "";
@@ -641,8 +598,6 @@ function renderList(events) {
 
 function render() {
   $("month-label").textContent = fmtMonth.format(state.date);
-
-  renderMonthShortcuts();
 
   const events = visibleEvents();
 
