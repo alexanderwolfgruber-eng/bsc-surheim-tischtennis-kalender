@@ -77,7 +77,7 @@ function getEventEnd(e) {
   return parseEventDate(e.end);
 }
 
-/* NEU: Start- und Endzeit formatieren */
+/* Start- und Endzeit formatieren */
 
 function getEventTimeLabel(e) {
   const start = getEventStart(e);
@@ -440,8 +440,6 @@ function renderTeamOverview() {
     return;
   }
 
-  /* Allgemein wird nur hier ausgeblendet */
-
   const teamFeeds = state.feeds.filter(feed =>
     getFeedGroup(feed) === "men" ||
     getFeedGroup(feed) === "youth"
@@ -487,6 +485,87 @@ function renderTeamOverview() {
       setPage("appointments");
     });
   });
+}
+
+/* =========================================
+   NÄCHSTES HEIMSPIEL
+   ========================================= */
+
+function getNextHomeMatch() {
+  return sortEvents(
+    state.events.filter(event =>
+      isUpcoming(event) &&
+      isMyTischtennisEvent(event) &&
+      isHome(event)
+    )
+  )[0] || null;
+}
+
+function renderNextHomeMatch() {
+  const container = $("next-home-match");
+  const event = getNextHomeMatch();
+
+  if (!event) {
+    container.innerHTML = `
+      <div class="empty">
+        <strong>Aktuell kein kommendes Heimspiel</strong>
+        <span>Sobald ein neues Heimspiel feststeht, erscheint es hier.</span>
+      </div>
+    `;
+    return;
+  }
+
+  const start = getEventStart(event);
+  const date = fmtDate.format(start);
+  const time = getEventTimeLabel(event);
+
+  const location = event.location
+    ? `
+      <div class="event-location">
+        <span>📍</span>
+        <span>${escapeHTML(event.location)}</span>
+      </div>
+    `
+    : "";
+
+  return container.innerHTML = `
+    <article
+      class="modern-event-card"
+      style="--event-color:${escapeHTML(event.color || "#94a3b8")}"
+    >
+      <div class="event-color-bar"></div>
+
+      <div class="details">
+
+        <div class="event-card-top">
+          <div class="event-team">
+            ${escapeHTML(event.source || getFeedName(event.sourceId))}
+          </div>
+
+          <span class="match-badge">NÄCHSTES HEIMSPIEL</span>
+        </div>
+
+        <strong class="event-title">
+          ${escapeHTML(event.title)}
+        </strong>
+
+        <div class="event-meta">
+          <span class="event-date">
+            ◷ ${escapeHTML(date)} · ${escapeHTML(time)}
+          </span>
+        </div>
+
+        ${location}
+
+        ${event.location ? `
+          <div class="event-card-actions">
+            ${renderMapsLink(event.location)}
+          </div>
+        ` : ""}
+
+      </div>
+    </article>
+  `;
 }
 
 /* =========================================
@@ -560,6 +639,7 @@ function renderOverview() {
   $("total-upcoming").textContent = allUpcoming.length;
   $("total-week").textContent = weekEvents.length;
 
+  renderNextHomeMatch();
   renderWeekOverview();
   renderTeamOverview();
 }
@@ -739,8 +819,6 @@ $("cal-home-only").addEventListener("click", toggleHomeOnly);
    ========================================= */
 
 function renderEventCard(e) {
-  const d = getEventStart(e);
-
   const dateText = e.allDay
     ? `Ganztägig · ${eventDateLabel(e)}`
     : getEventTimeLabel(e);
