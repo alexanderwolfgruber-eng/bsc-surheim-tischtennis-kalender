@@ -27,7 +27,7 @@ const FEEDS = [
 const CLUB_ID = "416087";
 const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
-const VERSION = 2;
+const VERSION = 3;
 
 const REFRESH_INTERVAL = 55 * 60 * 1000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
@@ -187,13 +187,8 @@ async function loadSchedule() {
   url.searchParams.set("date_start", SEASON_START);
   url.searchParams.set("date_end", SEASON_END);
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      "user-agent": "BSC-Surheim-Kalender/2.0",
-      "accept": "application/json"
-    },
-    signal: AbortSignal.timeout(20000)
-  });
+  // Ohne eigene Header: so hat der Test funktioniert
+  const response = await fetch(url.toString());
 
   if (!response.ok) {
     const error = new Error(`Spielplan: HTTP ${response.status}`);
@@ -201,7 +196,15 @@ async function loadSchedule() {
     throw error;
   }
 
-  const data = await response.json();
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(
+      `Spielplan nicht lesbar (HTTP ${response.status}, ${text.length} Zeichen)`
+    );
+  }
 
   // Antwort ist nach Datum gruppiert
   const meetings = Object.values(data?.data || {}).filter(Array.isArray).flat();
