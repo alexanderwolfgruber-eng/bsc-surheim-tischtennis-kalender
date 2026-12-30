@@ -663,26 +663,18 @@ export default {
 
     // TEST – nach der Prüfung wieder entfernen
     if (url.pathname === "/api/test") {
-      const check = async target => {
-        const r = await fetch(target, {
-          headers: { "user-agent": "BSC-Surheim-Kalender/2.0" }
-        });
-        const text = await r.text();
-        return {
-          status: r.status,
-          type: r.headers.get("content-type"),
-          retryAfter: r.headers.get("retry-after"),
-          length: text.length,
-          start: text.slice(0, 300)
-        };
-      };
+      const target = new URL(RESULTS_URL);
+      target.searchParams.set("_data", RESULTS_ROUTE_ID);
+      target.searchParams.set("dateStart", "2026-09-01");
+      target.searchParams.set("dateEnd", "2026-12-31");
 
-      const results = new URL(RESULTS_URL);
-      results.searchParams.set("_data", RESULTS_ROUTE_ID);
+      const r = await fetch(target.toString());
+      const text = await r.text();
 
       return json({
-        herren1: await check(FEEDS[0].url),
-        ergebnisse: await check(results.toString())
+        status: r.status,
+        length: text.length,
+        start: text.slice(0, 1500)
       });
     }
 
