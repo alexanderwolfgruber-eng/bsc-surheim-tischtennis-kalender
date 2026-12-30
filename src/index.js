@@ -27,7 +27,7 @@ const FEEDS = [
 const CLUB_ID = "416087";
 const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
-const VERSION = 3;
+const VERSION = 4;
 
 const REFRESH_INTERVAL = 55 * 60 * 1000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
@@ -37,8 +37,11 @@ const SCHEDULE_URL =
   "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/spielplan";
 const ROUTE_ID =
   "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/spielplan";
-const SEASON_START = "2026-07-01";
-const SEASON_END = "2027-06-30";
+// Halbserien getrennt abfragen (Vorrunde wie im Test)
+const PERIODS = [
+  ["2026-09-01", "2026-12-31"],
+  ["2027-01-01", "2027-04-30"]
+];
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -181,11 +184,11 @@ function toEvent(meeting, feed) {
   };
 }
 
-async function loadSchedule() {
+async function loadPeriod([from, to]) {
   const url = new URL(SCHEDULE_URL);
   url.searchParams.set("_data", ROUTE_ID);
-  url.searchParams.set("date_start", SEASON_START);
-  url.searchParams.set("date_end", SEASON_END);
+  url.searchParams.set("date_start", from);
+  url.searchParams.set("date_end", to);
 
   // Ohne eigene Header: so hat der Test funktioniert
   const response = await fetch(url.toString());
@@ -201,27 +204,43 @@ async function loadSchedule() {
   try {
     data = JSON.parse(text);
   } catch {
+    const target = response.headers.get("x-remix-redirect");
     throw new Error(
-      `Spielplan nicht lesbar (HTTP ${response.status}, ${text.length} Zeichen)`
+      `Spielplan nicht lesbar (HTTP ${response.status}, ${text.length} Zeichen` +
+      (target ? `, Weiterleitung: ${target}` : "") + ")"
     );
   }
 
   // Antwort ist nach Datum gruppiert
   const meetings = Object.values(data?.data || {}).filter(Array.isArray).flat();
 
-  const events = meetings.flatMap(meeting =>
+  return meetings.flatMap(meeting =>
     ["home", "away"].flatMap(side => {
       const feed = findTeam(meeting, side);
       const event = feed && toEvent(meeting, feed);
       return event ? [event] : [];
     })
   );
+}
 
-  if (!events.length) {
-    throw new Error("Spielplan enthält keine Spiele.");
+async function loadSchedule() {
+  const events = [];
+  const loaded = [];
+  let error = null;
+  let retryAfter = 0;
+
+  for (const period of PERIODS) {
+    try {
+      events.push(...await loadPeriod(period));
+      loaded.push(period);
+    } catch (e) {
+      error = `${period[0]} bis ${period[1]}: ${e.message}`;
+      retryAfter = e.retryAfter || 0;
+      if (retryAfter) break;
+    }
   }
 
-  return events;
+  return { events, loaded, error, retryAfter };
 }
 
 function getRetryAfter(response) {
@@ -246,21 +265,20 @@ async function refreshCalendar(env, previous) {
   const old = id => (previous?.events || []).filter(e => e.sourceId === id);
   const oldFeed = id => (previous?.feeds || []).find(f => f.id === id) || {};
 
-  let schedule = null;
-  let scheduleError = null;
+  let schedule = { events: [], loaded: [], error: null };
   let retryAfter = previous?.retryAfter || 0;
 
   if (retryAfter > Date.now()) {
-    scheduleError = "Wartezeit nach HTTP 429.";
+    schedule.error = "Wartezeit nach HTTP 429.";
   } else {
-    try {
-      schedule = await loadSchedule();
-      retryAfter = 0;
-    } catch (error) {
-      scheduleError = error.message;
-      retryAfter = error.retryAfter || 0;
-    }
+    schedule = await loadSchedule();
+    retryAfter = schedule.retryAfter;
   }
+
+  // Liegt ein Termin in einem erfolgreich geladenen Zeitraum?
+  const covered = e => schedule.loaded.some(
+    ([from, to]) => e.start.slice(0, 10) >= from && e.start.slice(0, 10) <= to
+  );
 
   const events = [];
   const feeds = [];
@@ -271,9 +289,11 @@ async function refreshCalendar(env, previous) {
     let error = null;
 
     if (feed.teamId) {
-      const found = schedule?.filter(e => e.sourceId === feed.id);
-      if (found?.length) list = found;
-      error = scheduleError;
+      const found = schedule.events.filter(e => e.sourceId === feed.id);
+      if (found.length) {
+        list = [...found, ...old(feed.id).filter(e => !covered(e))];
+      }
+      error = schedule.error;
     } else {
       try {
         list = await loadICloud(feed);
