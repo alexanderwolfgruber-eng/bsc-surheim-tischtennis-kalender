@@ -57,6 +57,7 @@
           <div id="next-home-match" class="overview-events"></div>
         </section>
 
+        <!-- DIESE WOCHE -->
         <section class="overview-section">
           <div class="section-heading">
             <div>
@@ -71,6 +72,19 @@
           <div id="week-events" class="overview-events"></div>
         </section>
 
+        <!-- ERFOLGREICHSTE MANNSCHAFT -->
+        <section class="overview-section">
+          <div class="section-heading">
+            <div>
+              <h2>Erfolgreichste Mannschaft</h2>
+              <p>Auswertung aller abgeschlossenen Spiele</p>
+            </div>
+          </div>
+
+          <div id="best-team"></div>
+        </section>
+
+        <!-- MANNSCHAFTEN -->
         <section class="overview-section">
           <div class="section-heading">
             <div>
@@ -87,7 +101,7 @@
       <!-- TERMINE -->
       <section id="appointments-page" class="page" hidden>
 
-        <div class="section-heading appointments-heading">
+        <div class="section-heading appointments-heading" id="appointments-heading">
           <div>
             <h2>Alle Termine</h2>
             <p id="appointments-description">Alle zukünftigen Begegnungen</p>
@@ -117,7 +131,11 @@
           </div>
 
         </div>
-<div id="appointment-filter" class="appointment-filter"></div>
+
+        <!-- ERGEBNISSTATISTIK -->
+        <div id="appointment-results-summary" class="appointment-results-summary"></div>
+
+        <div id="appointment-filter" class="appointment-filter"></div>
         <div id="appointments-list" class="event-list"></div>
 
       </section>
@@ -206,7 +224,7 @@
 
   </nav>
 
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=7"></script>
 
 </body>
 </html>
