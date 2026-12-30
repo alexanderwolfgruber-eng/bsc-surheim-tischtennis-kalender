@@ -1,4 +1,3 @@
-
 /* =========================================
    BSC SURHEIM – MINIMALISTISCHES DESIGN
    ========================================= */
@@ -235,108 +234,6 @@ h1 {
 
 .subtle-link:hover {
   text-decoration: underline;
-}
-
-/* =========================================
-   ERFOLGREICHSTE MANNSCHAFT
-   ========================================= */
-
-.best-team-card {
-  display: flex;
-  overflow: hidden;
-  border: 1px solid #dce5ef;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #f8fafc, #ffffff);
-}
-
-.best-team-color {
-  width: 5px;
-  flex-shrink: 0;
-  background: var(--team);
-}
-
-.best-team-content {
-  flex: 1;
-  min-width: 0;
-  padding: 15px 17px;
-}
-
-.best-team-topline {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.best-team-label {
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 850;
-  letter-spacing: .09em;
-}
-
-.best-team-trophy {
-  font-size: 20px;
-}
-
-.best-team-name {
-  display: block;
-  margin-top: 5px;
-  color: var(--navy);
-  font-size: 19px;
-  font-weight: 850;
-  line-height: 1.3;
-}
-
-.best-team-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 13px;
-  margin-top: 10px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.best-team-stats strong {
-  color: var(--text);
-  font-weight: 850;
-}
-
-.best-team-rate {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.best-team-rate strong {
-  color: var(--navy);
-  font-size: 14px;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-}
-
-.best-team-progress {
-  height: 6px;
-  overflow: hidden;
-  margin-top: 6px;
-  border-radius: 99px;
-  background: #e7edf4;
-}
-
-.best-team-progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #2563a6;
-}
-
-.best-team-caption {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 10px;
 }
 
 /* =========================================
@@ -605,133 +502,6 @@ h1 {
 }
 
 /* =========================================
-   ERGEBNISSTATISTIK – TERMINE
-   ========================================= */
-
-.appointment-results-summary {
-  margin: 0 0 15px;
-}
-
-.results-summary-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.results-summary-heading strong {
-  color: var(--navy);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.results-summary-heading span {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.results-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.results-summary-card {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--soft);
-}
-
-.results-summary-label {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.results-summary-card strong {
-  font-size: 25px;
-  line-height: 1.25;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-}
-
-.results-summary-card.wins strong {
-  color: #15803d;
-}
-
-.results-summary-card.losses strong {
-  color: #be123c;
-}
-
-.results-summary-card.draws strong {
-  color: #475569;
-}
-
-.results-summary-empty {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--soft);
-}
-
-.results-summary-empty-icon {
-  font-size: 20px;
-}
-
-.results-summary-empty div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.results-summary-empty strong {
-  color: var(--navy);
-  font-size: 11px;
-}
-
-.results-summary-empty span:last-child {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-/* =========================================
-   FILTER – KOMMENDE / VERGANGENE / ALLE
-   ========================================= */
-
-.appointment-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.appointment-filter-button {
-  padding: 9px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.appointment-filter-button.active {
-  background: var(--navy);
-  color: white;
-  border-color: var(--navy);
-}
-
-/* =========================================
    TERMINELISTE
    ========================================= */
 
@@ -972,6 +742,8 @@ h1 {
   color: var(--navy);
 }
 
+/* Klickbare Spiele im Kalender */
+
 .event {
   display: block;
   width: 100%;
@@ -1027,9 +799,11 @@ h1 {
   position: fixed;
   z-index: 1000;
   inset: 0;
+
   display: flex;
   justify-content: center;
   align-items: center;
+
   padding: 20px;
   padding-bottom: max(20px, env(safe-area-inset-bottom));
 }
@@ -1046,15 +820,19 @@ h1 {
 .event-modal-card {
   position: relative;
   z-index: 1;
+
   width: 100%;
   max-width: 490px;
   max-height: min(85vh, 650px);
+
   overflow: auto;
   overscroll-behavior: contain;
+
   border: 1px solid rgba(255,255,255,.65);
   border-radius: 17px;
   background: white;
   box-shadow: 0 22px 70px rgba(0,0,0,.24);
+
   animation: modalSlideIn .22s ease-out;
 }
 
@@ -1063,16 +841,20 @@ h1 {
   z-index: 3;
   top: 12px;
   right: 12px;
+
   display: flex;
   justify-content: center;
   align-items: center;
+
   width: 36px;
   height: 36px;
   padding: 0;
+
   border: 1px solid var(--line);
   border-radius: 50%;
   background: rgba(255,255,255,.95);
   color: #536176;
+
   font-size: 25px;
   font-weight: 400;
   line-height: 1;
@@ -1180,9 +962,16 @@ h1 {
   font-size: 12px;
 }
 
+/* Animationen */
+
 @keyframes modalFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes modalSlideIn {
@@ -1190,6 +979,7 @@ h1 {
     opacity: 0;
     transform: translateY(12px) scale(.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -1276,11 +1066,14 @@ h1 {
   right: 0;
   bottom: 0;
   left: 0;
+
   display: flex;
   justify-content: center;
   align-items: stretch;
   gap: 0;
+
   padding: 7px 10px max(7px, env(safe-area-inset-bottom));
+
   border-top: 1px solid var(--line);
   background: rgba(255,255,255,.97);
   backdrop-filter: blur(14px);
@@ -1295,6 +1088,7 @@ h1 {
   justify-content: center;
   align-items: center;
   gap: 2px;
+
   padding: 5px 8px;
   border: 0;
   border-radius: 8px;
@@ -1335,6 +1129,7 @@ h1 {
    ========================================= */
 
 @media (max-width: 600px) {
+
   body {
     padding-bottom: 80px;
     font-size: 13px;
@@ -1402,41 +1197,6 @@ h1 {
 
   .team-overview-item {
     padding: 11px;
-  }
-
-  .best-team-content {
-    padding: 13px;
-  }
-
-  .best-team-name {
-    font-size: 17px;
-  }
-
-  .best-team-stats {
-    gap: 8px;
-    font-size: 10px;
-  }
-
-  .results-summary-grid {
-    gap: 6px;
-  }
-
-  .results-summary-card {
-    padding: 9px;
-  }
-
-  .results-summary-card strong {
-    font-size: 22px;
-  }
-
-  .results-summary-label {
-    font-size: 9px;
-  }
-
-  .results-summary-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 2px;
   }
 
   .toolbar {
@@ -1563,6 +1323,8 @@ h1 {
     font-size: 10px;
   }
 
+  /* Detailkarte auf Smartphones */
+
   .event-modal {
     align-items: center;
     padding: 14px;
@@ -1653,6 +1415,7 @@ h1 {
 }
 
 @media print {
+
   @page {
     size: A4 portrait;
     margin: 12mm;
@@ -1791,9 +1554,12 @@ h1 {
     border-radius: 5px !important;
     background: white !important;
     color: #172033 !important;
+
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+
     -webkit-column-break-inside: avoid !important;
+
     print-color-adjust: exact !important;
     -webkit-print-color-adjust: exact !important;
   }
@@ -1872,17 +1638,30 @@ h1 {
     background: white !important;
   }
 
-  .appointment-results-summary {
-    margin-bottom: 12px !important;
-  }
-
-  .results-summary-card {
-    border: 1px solid #d9dee7 !important;
-    background: white !important;
-  }
-
   a {
     color: inherit !important;
     text-decoration: none !important;
   }
+   .appointment-filter {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.appointment-filter-button {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.appointment-filter-button.active {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
 }
