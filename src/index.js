@@ -59,11 +59,14 @@ const LOCK_KEY = "bsc-calendar-refresh-lock";
 const REFRESH_INTERVAL = 15 * 60 * 1000;
 const MATCH_RESULTS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
-const RATE_LIMIT_DELAY = 30 * 60 * 1000;
+const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
 const LOCK_DURATION = 15 * 60;
 
 const RESULTS_URL =
   "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/spielplan";
+
+const SEASON_START = "2026-08-01";
+const SEASON_END = "2027-06-30";
 
 const RESULTS_ROUTE_ID =
   "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/spielplan";
@@ -273,7 +276,9 @@ async function refreshMatchResults(previous, force = false) {
     !force &&
     oldAttemptedAt &&
     now - new Date(oldAttemptedAt).getTime()
-      < MATCH_RESULTS_REFRESH_INTERVAL
+      < (previous?.matchResultsError
+        ? 30 * 60 * 1000
+        : MATCH_RESULTS_REFRESH_INTERVAL)
   ) {
     return {
       matchResults: oldResults,
@@ -287,6 +292,8 @@ async function refreshMatchResults(previous, force = false) {
   try {
     const url = new URL(RESULTS_URL);
     url.searchParams.set("_data", RESULTS_ROUTE_ID);
+    url.searchParams.set("date_start", SEASON_START);
+    url.searchParams.set("date_end", SEASON_END);
 
     const response = await fetch(url.toString(), {
       headers: {
@@ -308,10 +315,13 @@ async function refreshMatchResults(previous, force = false) {
 
     const data = await response.json();
 
-    const meetings =
-      data?.data?.meetings ||
-      data?.meetings ||
-      [];
+    // Antwort ist nach Datum gruppiert: { "2026-09-15": [Spiele], ... }
+    const meetings = Object.values(data?.data || {})
+      .filter(Array.isArray)
+      .flat()
+      .flatMap(item =>
+        item?.date ? [item] : Object.values(item || {}).flat()
+      );
 
     if (!Array.isArray(meetings)) {
       throw new Error("Unerwartetes Format der Ergebnisdaten.");
@@ -373,7 +383,8 @@ async function refreshMatchResults(previous, force = false) {
 
 function attachMatchResults(events, matchResults) {
   return events.map(event => {
-    if (event.provider !== "mytischtennis") {
+    // Ältere gespeicherte Termine haben kein "provider"-Feld
+    if (event.sourceId === "allgemein") {
       return event;
     }
 
@@ -569,17 +580,8 @@ async function refreshCalendar(env) {
     }
   }
 
-  const blocked = paused || results.some(r => r.retryAfter > Date.now());
-
-  const resultData = blocked
-    ? {
-        matchResults: previous?.matchResults || {},
-        matchResultsUpdatedAt: previous?.matchResultsUpdatedAt || null,
-        matchResultsAttemptedAt: previous?.matchResultsAttemptedAt || null,
-        matchResultsError: previous?.matchResultsError || null,
-        matchResultsDebug: previous?.matchResultsDebug || null
-      }
-    : await refreshMatchResults(previous);
+  // Ergebnisse unabhängig von der Kalendersperre laden
+  const resultData = await refreshMatchResults(previous);
 
   const payload = {
     ...resultData,
@@ -658,23 +660,6 @@ export default {
           "access-control-allow-methods": "GET, OPTIONS",
           "access-control-allow-headers": "content-type"
         }
-      });
-    }
-
-    // TEST – nach der Prüfung wieder entfernen
-    if (url.pathname === "/api/test") {
-      const target = new URL(RESULTS_URL);
-      target.searchParams.set("_data", RESULTS_ROUTE_ID);
-      target.searchParams.set("date_start", "2026-09-01");
-      target.searchParams.set("date_end", "2026-12-31");
-
-      const r = await fetch(target.toString());
-      const text = await r.text();
-
-      return json({
-        status: r.status,
-        length: text.length,
-        start: text.slice(0, 1500)
       });
     }
 
