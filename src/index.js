@@ -1,4 +1,3 @@
-
 import ICAL from "ical.js";
 
 /* =========================================
@@ -57,10 +56,9 @@ const FEEDS = [
 const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
 
-const REFRESH_INTERVAL = 60 * 60 * 1000;
+const REFRESH_INTERVAL = 15 * 60 * 1000;
 const MATCH_RESULTS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
-const REQUEST_DELAY = 5000;
 const RATE_LIMIT_DELAY = 30 * 60 * 1000;
 const LOCK_DURATION = 15 * 60;
 
@@ -79,10 +77,6 @@ const json = (data, status = 200) =>
       "cache-control": "no-store"
     }
   });
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
 
 /* =========================================
    ICS EINLESEN
@@ -484,7 +478,7 @@ async function refreshFeed(feed, previous) {
         provider: feed.provider,
         count: oldEvents.length,
         stale: true,
-        error: "HTTP 429 – MyTischtennis begrenzt die Anfragen.",
+        error: "HTTP 429 – zu viele Anfragen.",
         retryAfter,
         lastSuccessAt: oldFeed.lastSuccessAt || null,
         events: oldEvents
@@ -528,136 +522,81 @@ async function refreshFeed(feed, previous) {
 }
 
 /* =========================================
-   ALLE KALENDER AKTUALISIEREN
+   KALENDER AKTUALISIEREN
+   (pro Lauf nur EIN myTischtennis-Kalender)
    ========================================= */
 
 async function refreshCalendar(env) {
-  const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+  const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+  const previous = raw ? JSON.parse(raw) : null;
+  const now = Date.now();
 
-  const previous = previousRaw
-    ? JSON.parse(previousRaw)
-    : null;
+  const paused = (previous?.feeds || []).some(
+    f => f.provider === "mytischtennis" && f.retryAfter > now
+  );
+
+  const lastTry = feed =>
+    Date.parse(getOldFeed(previous, feed.id).lastAttemptAt || "") || 0;
+
+  // Der Kalender, der am längsten nicht dran war
+  const next = paused ? null : FEEDS
+    .filter(f => f.provider === "mytischtennis")
+    .sort((a, b) => lastTry(a) - lastTry(b))[0];
 
   const results = [];
+  let successfulUpdates = 0;
 
-  for (let i = 0; i < FEEDS.length; i++) {
-    const feed = FEEDS[i];
-    const result = await refreshFeed(feed, previous);
+  for (const feed of FEEDS) {
+    if (feed.provider !== "mytischtennis" || feed === next) {
+      const result = await refreshFeed(feed, previous);
+      result.lastAttemptAt = new Date().toISOString();
+      if (!result.stale) successfulUpdates++;
+      results.push(result);
+    } else {
+      const events = getOldEvents(previous, feed.id);
 
-    results.push(result);
-
-    if (i < FEEDS.length - 1) {
-      await sleep(REQUEST_DELAY);
+      results.push({
+        stale: false,
+        error: null,
+        ...getOldFeed(previous, feed.id),
+        id: feed.id,
+        name: feed.name,
+        color: feed.color,
+        provider: feed.provider,
+        count: events.length,
+        events
+      });
     }
   }
 
-  const resultData = await refreshMatchResults(previous);
+  const blocked = paused || results.some(r => r.retryAfter > Date.now());
 
-  const successfulUpdates = results.filter(
-    result => !result.stale
-  ).length;
-
-  const allEvents = results.flatMap(result => result.events);
-
-  const eventsWithResults = attachMatchResults(
-    allEvents,
-    resultData.matchResults
-  );
-
-  const oldUpdatedAt = previous?.updatedAt || null;
+  const resultData = blocked
+    ? {
+        matchResults: previous?.matchResults || {},
+        matchResultsUpdatedAt: previous?.matchResultsUpdatedAt || null,
+        matchResultsAttemptedAt: previous?.matchResultsAttemptedAt || null,
+        matchResultsError: previous?.matchResultsError || null,
+        matchResultsDebug: previous?.matchResultsDebug || null
+      }
+    : await refreshMatchResults(previous);
 
   const payload = {
+    ...resultData,
     updatedAt: successfulUpdates > 0
       ? new Date().toISOString()
-      : oldUpdatedAt,
-
+      : previous?.updatedAt || null,
     attemptedAt: new Date().toISOString(),
     successfulUpdates,
-
-    matchResults: resultData.matchResults,
-    matchResultsUpdatedAt: resultData.matchResultsUpdatedAt,
-    matchResultsAttemptedAt: resultData.matchResultsAttemptedAt,
-    matchResultsError: resultData.matchResultsError,
-    matchResultsDebug: resultData.matchResultsDebug,
-
-    events: eventsWithResults,
+    events: attachMatchResults(
+      results.flatMap(r => r.events),
+      resultData.matchResults
+    ),
     feeds: results.map(({ events, ...feed }) => feed)
   };
 
-  await env.CALENDAR_CACHE.put(
-    CACHE_KEY,
-    JSON.stringify(payload)
-  );
-
+  await env.CALENDAR_CACHE.put(CACHE_KEY, JSON.stringify(payload));
   return payload;
-}
-
-/* =========================================
-   NUR SPIELERGEBNISSE AKTUALISIEREN
-   ========================================= */
-
-async function refreshResultsOnly(env) {
-  const existingLock = await env.CALENDAR_CACHE.get(LOCK_KEY);
-
-  if (existingLock) {
-    return {
-      error: "Eine Kalenderaktualisierung läuft bereits. Bitte später erneut versuchen."
-    };
-  }
-
-  const previousRaw = await env.CALENDAR_CACHE.get(CACHE_KEY);
-
-  if (!previousRaw) {
-    return {
-      error: "Es sind noch keine Kalenderdaten im Cache vorhanden. Bitte zuerst /api/events aufrufen."
-    };
-  }
-
-  const previous = JSON.parse(previousRaw);
-
-  await env.CALENDAR_CACHE.put(
-    LOCK_KEY,
-    "running",
-    { expirationTtl: LOCK_DURATION }
-  );
-
-  try {
-    // force=true umgeht hier bewusst die 6-Stunden-Sperre.
-    const resultData = await refreshMatchResults(previous, true);
-
-    const eventsWithResults = attachMatchResults(
-      previous.events || [],
-      resultData.matchResults
-    );
-
-    const payload = {
-      ...previous,
-      matchResults: resultData.matchResults,
-      matchResultsUpdatedAt: resultData.matchResultsUpdatedAt,
-      matchResultsAttemptedAt: resultData.matchResultsAttemptedAt,
-      matchResultsError: resultData.matchResultsError,
-      matchResultsDebug: resultData.matchResultsDebug,
-      events: eventsWithResults
-    };
-
-    await env.CALENDAR_CACHE.put(
-      CACHE_KEY,
-      JSON.stringify(payload)
-    );
-
-    return {
-      success: !resultData.matchResultsError,
-      matchResultsCount: Object.keys(
-        resultData.matchResults || {}
-      ).length,
-      matchResultsError: resultData.matchResultsError,
-      matchResultsDebug: resultData.matchResultsDebug,
-      matchResultsUpdatedAt: resultData.matchResultsUpdatedAt
-    };
-
-  } finally {
-    await env.CALENDAR_CACHE.delete(LOCK_KEY);
-  }
 }
 
 /* =========================================
@@ -734,20 +673,9 @@ export default {
       );
     }
 
-    // Nur Spielergebnisse aktualisieren
-    if (url.pathname === "/api/results-refresh") {
-      const result = await refreshResultsOnly(env);
-
-      if (result.error) {
-        return json(result, 409);
-      }
-
-      return json(result);
-    }
-
     // Kalendertermine
     if (url.pathname === "/api/events") {
-      let raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+      const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
 
       if (!raw) {
         const payload = await safeRefresh(env, true);
