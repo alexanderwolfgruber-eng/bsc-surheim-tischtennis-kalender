@@ -333,6 +333,12 @@ h1 {
   background: #2563a6;
 }
 
+.best-team-caption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
 /* =========================================
    WOCHENÜBERSICHT
    ========================================= */
