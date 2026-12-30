@@ -1,4 +1,3 @@
-
 /* =========================================
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
@@ -289,6 +288,12 @@ function getMatchBadge(event) {
    ERGEBNISANZEIGE
    ========================================= */
 
+/* Ergebnis steht als "Heim:Gast" */
+function isWin(event) {
+  const [home, away] = String(event.result || "").split(":").map(Number);
+  return isHome(event) ? home > away : away > home;
+}
+
 function renderMatchResult(event) {
   if (
     !isMyTischtennisEvent(event) ||
@@ -314,7 +319,7 @@ function renderMatchResult(event) {
         font-weight:700;
       "
     >
-      <span>ERGEBNIS</span>
+      <span>${isWin(event) ? "🏆 SIEG" : "ERGEBNIS"}</span>
       <span style="font-size:17px;">
         ${escapeHTML(event.result)}
       </span>
@@ -1344,7 +1349,7 @@ function openEventDetails(event, trigger) {
     isMatch && isPast(event) && event.result
       ? `
         <div class="event-modal-info">
-          <span class="event-modal-icon">🏓</span>
+          <span class="event-modal-icon">${isWin(event) ? "🏆" : "🏓"}</span>
           <div>
             <span class="event-modal-label">Endergebnis</span>
             <strong style="font-size:22px;color:#166534;">
