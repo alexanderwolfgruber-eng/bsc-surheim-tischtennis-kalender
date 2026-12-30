@@ -665,8 +665,8 @@ export default {
     if (url.pathname === "/api/test") {
       const target = new URL(RESULTS_URL);
       target.searchParams.set("_data", RESULTS_ROUTE_ID);
-      target.searchParams.set("dateStart", "2026-09-01");
-      target.searchParams.set("dateEnd", "2026-12-31");
+      target.searchParams.set("date_start", "2026-09-01");
+      target.searchParams.set("date_end", "2026-12-31");
 
       const r = await fetch(target.toString());
       const text = await r.text();
