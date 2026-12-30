@@ -1,4 +1,3 @@
-
 name = "bscsurheimtischtenniskalender"
 main = "src/index.js"
 compatibility_date = "2026-12-28"
@@ -8,14 +7,17 @@ binding = "CALENDAR_CACHE"
 id = "af29e01a62f74da4a756d2245c05263c"
 
 [triggers]
-crons = ["0 */6 * * *"]
+crons = ["*/20 * * * *"]
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
 [observability.logs]
 enabled = true
+
 [previews.observability.logs]
 enabled = true
 head_sampling_rate = 1
