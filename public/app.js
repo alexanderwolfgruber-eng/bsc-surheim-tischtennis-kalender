@@ -1,3 +1,4 @@
+
 /* =========================================
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
@@ -587,6 +588,212 @@ function renderTeamOverview() {
 }
 
 /* =========================================
+   ERFOLGREICHSTE MANNSCHAFT
+   ========================================= */
+
+/*
+   Das Ergebnisformat lautet:
+   Heim:Auswärts
+
+   Die Mannschaftsseite wird anhand des Spieltitels
+   ermittelt. Dadurch werden Heim- und Auswärtsspiele
+   korrekt ausgewertet.
+*/
+
+function getMatchOutcome(event) {
+  const result = String(event.result || "").match(
+    /^\s*(\d+)\s*:\s*(\d+)\s*$/
+  );
+
+  if (!result) return null;
+
+  const title = String(event.title || "").trim();
+
+  const separators = [
+    /\s+vs\.?\s+/i,
+    /\s+gegen\s+/i,
+    /\s+-\s+/,
+    /\s+:\s+/
+  ];
+
+  let sides = null;
+
+  for (const separator of separators) {
+    const split = title.split(separator);
+
+    if (split.length >= 2) {
+      sides = split;
+      break;
+    }
+  }
+
+  if (!sides) return null;
+
+  const isBscTeam = side =>
+    /^BSC\s+Surheim(?:\s+(?:II|III|IV|V))?$/i.test(side.trim());
+
+  const bscIsHome = isBscTeam(sides[0]);
+  const bscIsAway = isBscTeam(sides[1]);
+
+  // Nur Spiele berücksichtigen, bei denen BSC
+  // eindeutig als eine der beiden Mannschaften erkannt wird.
+  if (bscIsHome === bscIsAway) return null;
+
+  const homeScore = Number(result[1]);
+  const awayScore = Number(result[2]);
+
+  const bscScore = bscIsHome
+    ? homeScore
+    : awayScore;
+
+  const opponentScore = bscIsHome
+    ? awayScore
+    : homeScore;
+
+  if (bscScore > opponentScore) return "win";
+  if (bscScore < opponentScore) return "loss";
+
+  return "draw";
+}
+
+function renderBestTeam() {
+  const container = $("best-team");
+
+  if (!container) return;
+
+  if (!state.feeds.length) {
+    container.innerHTML = `
+      <div class="empty">
+        <strong>Mannschaften werden geladen</strong>
+        <span>Die Auswertung erscheint, sobald die Kalenderdaten verfügbar sind.</span>
+      </div>
+    `;
+    return;
+  }
+
+  const teams = state.feeds.filter(feed =>
+    getFeedGroup(feed) === "men" ||
+    getFeedGroup(feed) === "youth"
+  );
+
+  const statistics = teams.map(feed => {
+    const matches = state.events.filter(event =>
+      event.sourceId === feed.id &&
+      isMyTischtennisEvent(event) &&
+      event.result
+    );
+
+    const stats = {
+      id: feed.id,
+      name: feed.name,
+      color: feed.color || "#94a3b8",
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      played: 0
+    };
+
+    matches.forEach(event => {
+      const outcome = getMatchOutcome(event);
+
+      if (!outcome) return;
+
+      stats.played++;
+
+      if (outcome === "win") {
+        stats.wins++;
+      } else if (outcome === "loss") {
+        stats.losses++;
+      } else if (outcome === "draw") {
+        stats.draws++;
+      }
+    });
+
+    stats.percentage = stats.played
+      ? stats.wins / stats.played * 100
+      : 0;
+
+    return stats;
+  })
+  .filter(team => team.played > 0)
+  .sort((a, b) =>
+    b.percentage - a.percentage ||
+    b.wins - a.wins ||
+    b.played - a.played
+  );
+
+  if (!statistics.length) {
+    container.innerHTML = `
+      <div class="empty">
+        <strong>Noch keine Spielergebnisse vorhanden</strong>
+        <span>Sobald abgeschlossene Spiele mit Ergebnissen geladen wurden, erscheint hier die erfolgreichste Mannschaft.</span>
+      </div>
+    `;
+    return;
+  }
+
+  const best = statistics[0];
+
+  const percentage = best.percentage.toLocaleString("de-DE", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  });
+
+  container.innerHTML = `
+    <div class="best-team-card">
+
+      <div
+        class="best-team-color"
+        style="--team:${escapeHTML(best.color)}"
+      ></div>
+
+      <div class="best-team-content">
+
+        <div class="best-team-topline">
+          <span class="best-team-label">
+            AKTUELL ERFOLGREICHSTE MANNSCHAFT
+          </span>
+
+          <span class="best-team-trophy">🏆</span>
+        </div>
+
+        <span class="best-team-name">
+          ${escapeHTML(best.name)}
+        </span>
+
+        <div class="best-team-stats">
+          <span>
+            <strong>${best.wins}</strong> Siege
+          </span>
+
+          <span>
+            <strong>${best.draws}</strong> Unentschieden
+          </span>
+
+          <span>
+            <strong>${best.losses}</strong> Niederlagen
+          </span>
+        </div>
+
+        <div class="best-team-rate">
+          <span>Siegquote</span>
+          <strong>${percentage} %</strong>
+        </div>
+
+        <div class="best-team-progress">
+          <span style="width:${Math.max(0, Math.min(100, best.percentage))}%"></span>
+        </div>
+
+        <div class="best-team-caption">
+          ${best.played} ausgewertete ${best.played === 1 ? "Begegnung" : "Begegnungen"}
+        </div>
+
+      </div>
+    </div>
+  `;
+}
+
+/* =========================================
    NÄCHSTES HEIMSPIEL
    ========================================= */
 
@@ -732,6 +939,7 @@ function renderOverview() {
   renderNextHomeMatch();
   renderWeekOverview();
   renderTeamOverview();
+  renderBestTeam();
 }
 
 $("stat-upcoming").addEventListener("click", () => {
