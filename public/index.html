@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172b4d">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121a2b" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Spielplan und Termine der Tischtennisabteilung des BSC Surheim">
 
   <title>BSC Surheim – Tischtennis</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.json">
 </head>
 <body>
 
@@ -16,43 +20,28 @@
 
       <header class="heading">
         <div>
-          <div class="eyebrow">
-            <span class="dot"></span>
-            BSC SURHEIM · TISCHTENNIS
-          </div>
+          <div class="eyebrow">BSC SURHEIM · TISCHTENNIS · 2026/27</div>
           <h1 id="page-title">Überblick</h1>
           <p class="muted" id="event-count">Kalender wird geladen …</p>
         </div>
-
-        <div class="header-season">SAISON 2026/27</div>
+        <img class="logo" src="/icon-192.png" alt="Logo BSC Surheim Tischtennis">
       </header>
 
       <!-- ÜBERBLICK -->
       <section id="overview-page" class="page">
-
         <div class="overview-stats">
           <button class="stat-card" id="stat-upcoming">
             <span class="stat-label">Kommende Spiele</span>
             <strong id="total-upcoming">–</strong>
-            <span class="stat-foot">Alle Mannschaften</span>
           </button>
-
           <button class="stat-card" id="stat-week">
             <span class="stat-label">Vergangene Spiele</span>
             <strong id="total-week">–</strong>
-            <span class="stat-foot">Alle Mannschaften</span>
           </button>
         </div>
 
-        <!-- NÄCHSTES HEIMSPIEL -->
         <section class="overview-section">
-          <div class="section-heading">
-            <div>
-              <h2>Nächstes Heimspiel</h2>
-              <p>Die nächste Begegnung in Surheim</p>
-            </div>
-          </div>
-
+          <div class="section-heading"><h2>Nächstes Heimspiel</h2></div>
           <div id="next-home-match" class="overview-events"></div>
         </section>
 
@@ -60,32 +49,21 @@
           <div class="section-heading">
             <div>
               <h2>Diese Woche</h2>
-              <p id="week-range">Kommende Begegnungen</p>
+              <p id="week-range"></p>
             </div>
-            <button class="subtle-link" id="week-all">
-              Alle Termine →
-            </button>
+            <button class="subtle-link" id="week-all">Alle Termine →</button>
           </div>
-
           <div id="week-events" class="overview-events"></div>
         </section>
 
         <section class="overview-section">
-          <div class="section-heading">
-            <div>
-              <h2>Mannschaften</h2>
-              <p>Ausstehende Spiele je Mannschaft</p>
-            </div>
-          </div>
-
+          <div class="section-heading"><h2>Mannschaften</h2></div>
           <div id="team-overview" class="team-overview"></div>
         </section>
-
       </section>
 
       <!-- TERMINE -->
       <section id="appointments-page" class="page" hidden>
-
         <div class="section-heading appointments-heading">
           <div>
             <h2>Alle Termine</h2>
@@ -94,58 +72,45 @@
         </div>
 
         <div class="toolbar compact-toolbar">
-
           <div class="filter-groups">
-            <span class="filter-heading">Bereich</span>
             <div class="group-filters">
               <button class="group-chip active" id="group-all">Alle</button>
               <button class="group-chip" id="group-men">Herren</button>
               <button class="group-chip" id="group-youth">Jugend</button>
             </div>
           </div>
-
           <div class="filter-section">
-            <span class="filter-heading">Mannschaften</span>
             <div class="team-filters" id="team-filters"></div>
-
             <div class="filters">
               <button class="filter-action" id="all-on">Alle anwählen</button>
               <button class="filter-action" id="all-off">Auswahl aufheben</button>
               <button class="filter-action" id="home-only">Nur Heimspiele</button>
             </div>
           </div>
-
         </div>
-<div id="appointment-filter" class="appointment-filter"></div>
-        <div id="appointments-list" class="event-list"></div>
 
+        <div id="appointment-filter" class="appointment-filter"></div>
+        <div id="appointments-list" class="event-list"></div>
       </section>
 
       <!-- KALENDER -->
       <section id="calendar-page" class="page" hidden>
-
         <div class="toolbar compact-toolbar">
-
           <div class="filter-groups">
-            <span class="filter-heading">Bereich</span>
             <div class="group-filters">
               <button class="group-chip active" id="cal-group-all">Alle</button>
               <button class="group-chip" id="cal-group-men">Herren</button>
               <button class="group-chip" id="cal-group-youth">Jugend</button>
             </div>
           </div>
-
           <div class="filter-section">
-            <span class="filter-heading">Mannschaften</span>
             <div class="team-filters" id="cal-team-filters"></div>
-
             <div class="filters">
               <button class="filter-action" id="cal-all-on">Alle anwählen</button>
               <button class="filter-action" id="cal-all-off">Auswahl aufheben</button>
               <button class="filter-action" id="cal-home-only">Nur Heimspiele</button>
             </div>
           </div>
-
         </div>
 
         <div class="monthbar">
@@ -159,21 +124,14 @@
 
         <div class="legend" id="legend"></div>
         <div id="calendar-grid" class="calendar-grid"></div>
-
       </section>
 
       <!-- STATUS UND AKTUALISIERUNG -->
       <footer class="footer">
         <span id="updated">Daten werden geladen …</span>
-
         <div class="footer-actions">
-          <button id="info-button" class="info-button" aria-label="Informationen und Fehlerdetails" aria-expanded="false" title="Statusinformationen">
-            i
-          </button>
-
-          <button id="refresh" class="text-button">
-            ↻ Aktualisieren
-          </button>
+          <button id="info-button" class="info-button" aria-label="Informationen und Fehlerdetails" aria-expanded="false" title="Statusinformationen">i</button>
+          <button id="refresh" class="text-button">↻ Aktualisieren</button>
         </div>
       </footer>
 
@@ -185,27 +143,19 @@
     </section>
   </main>
 
-  <!-- UNTERE NAVIGATION -->
   <nav class="bottom-nav" aria-label="Hauptnavigation">
-
     <button class="nav-item active" data-page="overview">
-      <span class="nav-icon">▦</span>
-      <span>Überblick</span>
+      <span class="nav-icon">▦</span><span>Überblick</span>
     </button>
-
     <button class="nav-item" data-page="appointments">
-      <span class="nav-icon">☷</span>
-      <span>Termine</span>
+      <span class="nav-icon">☷</span><span>Termine</span>
     </button>
-
     <button class="nav-item" data-page="calendar">
-      <span class="nav-icon">▣</span>
-      <span>Kalender</span>
+      <span class="nav-icon">▣</span><span>Kalender</span>
     </button>
-
   </nav>
 
- auf <script src="/app.js?v=8"></script>
+  <script src="/app.js?v=9"></script>
 
 </body>
 </html>

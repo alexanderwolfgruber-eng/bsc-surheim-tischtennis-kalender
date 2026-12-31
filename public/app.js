@@ -551,7 +551,7 @@ function getTeamStats(feedId) {
 }
 
 function formatStats(stats) {
-  return `✅ ${stats.wins} Siege · ➖ ${stats.draws} Unent. · ❌ ${stats.losses} Niederl.`;
+  return `${stats.wins} S · ${stats.draws} U · ${stats.losses} N`;
 }
 
 /* Formkurve: letzte 5 Spiele, neuestes rechts */
@@ -626,10 +626,7 @@ function renderBestTeam() {
   if (!card) {
     card = document.createElement("div");
     card.id = "best-team";
-    card.style.cssText =
-      "margin:0 0 14px;padding:18px;border-radius:16px;color:#fff;" +
-      "background:linear-gradient(135deg,#172b4d,#2563eb);" +
-      "box-shadow:0 8px 24px rgba(23,43,77,.25);";
+    card.className = "best-team";
     $("team-overview").before(card);
   }
 
@@ -647,16 +644,9 @@ function renderBestTeam() {
   const { feed, stats } = ranking[0];
 
   card.innerHTML = `
-    <div style="font-size:12px;letter-spacing:.08em;opacity:.8;">
-      🥇 AKTUELL BESTE MANNSCHAFT
-    </div>
-    <div style="font-size:24px;font-weight:800;margin:4px 0;">
-      ${escapeHTML(feed.name)}
-    </div>
-    <div style="font-size:14px;">${formatStats(stats)}</div>
-    <div style="font-size:13px;opacity:.8;margin-top:4px;">
-      ${Math.round(stats.rate * 100)} % der möglichen Punkte
-    </div>
+    <small>Beste Mannschaft</small>
+    <strong>${escapeHTML(feed.name)}</strong>
+    <small>${formatStats(stats)} · ${Math.round(stats.rate * 100)} % der Punkte</small>
   `;
 }
 
@@ -1803,7 +1793,7 @@ $("refresh").addEventListener("click", load);
 /* Zusätzliches Design laden */
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=1";
+modernStyles.href = "/modern.css?v=2";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
