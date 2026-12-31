@@ -1,3 +1,4 @@
+
 /* =========================================
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
@@ -288,7 +289,6 @@ function getMatchBadge(event) {
    ERGEBNISANZEIGE
    ========================================= */
 
-/* Ergebnis steht als "Heim:Gast" */
 function isWin(event) {
   const [home, away] = String(event.result || "").split(":").map(Number);
   return isHome(event) ? home > away : away > home;
@@ -522,7 +522,6 @@ document.querySelectorAll(".nav-item").forEach(button => {
    BILANZ UND BESTE MANNSCHAFT
    ========================================= */
 
-/* Nur Punktspiele, ohne Pokal */
 function getTeamStats(feedId) {
   const stats = { wins: 0, draws: 0, losses: 0 };
 
@@ -554,7 +553,6 @@ function formatStats(stats) {
   return `${stats.wins} S · ${stats.draws} U · ${stats.losses} N`;
 }
 
-/* Formkurve: letzte 5 Spiele, neuestes rechts */
 function outcome(event) {
   const [home, away] = event.result.split(":").map(Number);
   if (home === away) return "draw";
@@ -575,6 +573,10 @@ function renderForm(feedId) {
     .join("");
 }
 
+/* =========================================
+   LETZTE ERGEBNISSE
+   ========================================= */
+
 function renderLastResults() {
   let section = $("last-results");
 
@@ -582,7 +584,15 @@ function renderLastResults() {
     section = document.createElement("section");
     section.id = "last-results";
     section.className = "overview-section";
-    $("week-events").closest(".overview-section").before(section);
+
+    // Ergebnis-Kachel direkt NACH der Wochenübersicht einfügen
+    const weekSection = $("week-events").closest(".overview-section");
+
+    if (weekSection) {
+      weekSection.after(section);
+    } else {
+      $("team-overview").before(section);
+    }
   }
 
   const events = getPastMyTischtennisEvents()
@@ -867,9 +877,13 @@ function renderOverview() {
 
   renderNextHomeMatch();
   renderWeekOverview();
+
+  // Reihenfolge: Wochenübersicht → letzte Ergebnisse
+  renderLastResults();
+
+  // Danach Mannschaftsübersicht und beste Mannschaft
   renderTeamOverview();
   renderBestTeam();
-  renderLastResults();
 }
 
 $("stat-upcoming").addEventListener("click", () => {
@@ -1790,7 +1804,6 @@ $("refresh").addEventListener("click", load);
    INITIALISIERUNG
    ========================================= */
 
-/* Zusätzliches Design laden */
 if (window.self !== window.top) {
   document.documentElement.classList.add("embed");
 }
@@ -1804,14 +1817,12 @@ renderAppointmentFilter();
 setPage("overview");
 load();
 
-
 /* =========================================
    BSC SURHEIM – IFRAME HÖHENANPASSUNG
    ========================================= */
 
 (function setupIframeHeight() {
 
-  // Nur innerhalb einer Einbettung aktivieren
   if (window.self === window.top) return;
 
   let lastHeight = 0;
@@ -1863,10 +1874,8 @@ load();
   });
 
   window.addEventListener("resize", updateIframeHeight);
-
   window.addEventListener("load", updateIframeHeight);
 
-  // Erste Höhenberechnung
   updateIframeHeight();
 
   setTimeout(updateIframeHeight, 500);
