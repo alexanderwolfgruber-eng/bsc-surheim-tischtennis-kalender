@@ -519,6 +519,148 @@ document.querySelectorAll(".nav-item").forEach(button => {
 });
 
 /* =========================================
+   BILANZ UND BESTE MANNSCHAFT
+   ========================================= */
+
+/* Nur Punktspiele, ohne Pokal */
+function getTeamStats(feedId) {
+  const stats = { wins: 0, draws: 0, losses: 0 };
+
+  state.events.forEach(event => {
+    if (
+      event.sourceId !== feedId ||
+      !event.result ||
+      /Pok/i.test(event.title)
+    ) {
+      return;
+    }
+
+    const [home, away] = event.result.split(":").map(Number);
+
+    if (home === away) stats.draws++;
+    else if (isWin(event)) stats.wins++;
+    else stats.losses++;
+  });
+
+  stats.games = stats.wins + stats.draws + stats.losses;
+  stats.rate = stats.games
+    ? (2 * stats.wins + stats.draws) / (2 * stats.games)
+    : 0;
+
+  return stats;
+}
+
+function formatStats(stats) {
+  return `✅ ${stats.wins} Siege · ➖ ${stats.draws} Unent. · ❌ ${stats.losses} Niederl.`;
+}
+
+/* Formkurve: letzte 5 Spiele, neuestes rechts */
+function outcome(event) {
+  const [home, away] = event.result.split(":").map(Number);
+  if (home === away) return "draw";
+  return isWin(event) ? "win" : "loss";
+}
+
+function renderForm(feedId) {
+  const names = { win: "Sieg", draw: "Unentschieden", loss: "Niederlage" };
+
+  return getPastMyTischtennisEvents()
+    .filter(e => e.sourceId === feedId && e.result)
+    .slice(0, 5)
+    .reverse()
+    .map(e => {
+      const o = outcome(e);
+      return `<i class="form-dot ${o}" title="${names[o]} ${escapeHTML(e.result)}"></i>`;
+    })
+    .join("");
+}
+
+function renderLastResults() {
+  let section = $("last-results");
+
+  if (!section) {
+    section = document.createElement("section");
+    section.id = "last-results";
+    section.className = "overview-section";
+    $("week-events").closest(".overview-section").before(section);
+  }
+
+  const events = getPastMyTischtennisEvents()
+    .filter(e => e.result)
+    .slice(0, 5);
+
+  section.hidden = !events.length;
+
+  section.innerHTML = `
+    <div class="section-heading"><div><h2>Letzte Ergebnisse</h2></div></div>
+    <div class="overview-events">
+      ${events.map(e => `
+        <article class="result-row">
+          <i class="form-dot ${outcome(e)}"></i>
+          <div class="result-main">
+            <div class="week-team">
+              ${escapeHTML(e.source || getFeedName(e.sourceId))} · ${fmtShortDate.format(getEventStart(e))}
+            </div>
+            <div class="week-title">${escapeHTML(e.title)}</div>
+          </div>
+          <strong>${escapeHTML(e.result)}</strong>
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+function getCountdown(date) {
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  const days = Math.round((day - startOfToday()) / 86400000);
+
+  if (days === 0) return "HEUTE";
+  if (days === 1) return "MORGEN";
+  return `IN ${days} TAGEN`;
+}
+
+function renderBestTeam() {
+  let card = $("best-team");
+
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "best-team";
+    card.style.cssText =
+      "margin:0 0 14px;padding:18px;border-radius:16px;color:#fff;" +
+      "background:linear-gradient(135deg,#172b4d,#2563eb);" +
+      "box-shadow:0 8px 24px rgba(23,43,77,.25);";
+    $("team-overview").before(card);
+  }
+
+  const ranking = state.feeds
+    .filter(feed => getFeedGroup(feed))
+    .map(feed => ({ feed, stats: getTeamStats(feed.id) }))
+    .filter(entry => entry.stats.games > 0)
+    .sort((a, b) =>
+      b.stats.rate - a.stats.rate || b.stats.wins - a.stats.wins
+    );
+
+  card.hidden = !ranking.length;
+  if (!ranking.length) return;
+
+  const { feed, stats } = ranking[0];
+
+  card.innerHTML = `
+    <div style="font-size:12px;letter-spacing:.08em;opacity:.8;">
+      🥇 AKTUELL BESTE MANNSCHAFT
+    </div>
+    <div style="font-size:24px;font-weight:800;margin:4px 0;">
+      ${escapeHTML(feed.name)}
+    </div>
+    <div style="font-size:14px;">${formatStats(stats)}</div>
+    <div style="font-size:13px;opacity:.8;margin-top:4px;">
+      ${Math.round(stats.rate * 100)} % der möglichen Punkte
+    </div>
+  `;
+}
+
+/* =========================================
    MANNSCHAFTSÜBERSICHT
    ========================================= */
 
@@ -559,6 +701,10 @@ function renderTeamOverview() {
 
         <span class="team-name">
           ${escapeHTML(feed.name)}
+          <small style="display:block;margin-top:3px;font-size:12px;opacity:.75;">
+            ${formatStats(getTeamStats(feed.id))}
+          </small>
+          <span class="form-line">${renderForm(feed.id)}</span>
         </span>
 
         <span class="team-count">
@@ -640,7 +786,7 @@ function renderNextHomeMatch() {
             ${escapeHTML(event.source || getFeedName(event.sourceId))}
           </div>
 
-          <span class="match-badge">NÄCHSTES HEIMSPIEL</span>
+          <span class="match-badge countdown">${getCountdown(start)}</span>
         </div>
 
         <strong class="event-title">
@@ -732,6 +878,8 @@ function renderOverview() {
   renderNextHomeMatch();
   renderWeekOverview();
   renderTeamOverview();
+  renderBestTeam();
+  renderLastResults();
 }
 
 $("stat-upcoming").addEventListener("click", () => {
@@ -1651,6 +1799,12 @@ $("refresh").addEventListener("click", load);
 /* =========================================
    INITIALISIERUNG
    ========================================= */
+
+/* Zusätzliches Design laden */
+const modernStyles = document.createElement("link");
+modernStyles.rel = "stylesheet";
+modernStyles.href = "/modern.css?v=1";
+document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
 setPage("overview");
