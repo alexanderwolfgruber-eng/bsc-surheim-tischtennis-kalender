@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="de">
 <head>
@@ -154,7 +155,63 @@
     </button>
   </nav>
 
-  <script src="/app.js?v=10"></script>
+  <script src="/app.js?v=11"></script>
+
+  <!-- AUTOMATISCHE HÖHENÜBERMITTLUNG -->
+  <script>
+  (() => {
+    if (window.self === window.top) return;
+
+    let scheduled = false;
+    let lastHeight = 0;
+
+    function sendCalendarHeight() {
+      if (scheduled) return;
+
+      scheduled = true;
+
+      requestAnimationFrame(() => {
+        scheduled = false;
+
+        const height = Math.ceil(Math.max(
+          document.body.scrollHeight,
+          document.documentElement.scrollHeight
+        ));
+
+        if (height <= 0 || height === lastHeight) return;
+
+        lastHeight = height;
+
+        window.parent.postMessage({
+          type: "bsc-calendar-height",
+          height: height
+        }, "*");
+      });
+    }
+
+    const observer = new ResizeObserver(sendCalendarHeight);
+
+    observer.observe(document.body);
+    observer.observe(document.documentElement);
+
+    const mutationObserver = new MutationObserver(sendCalendarHeight);
+
+    mutationObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "class", "style"]
+    });
+
+    window.addEventListener("load", sendCalendarHeight);
+    window.addEventListener("resize", sendCalendarHeight);
+
+    sendCalendarHeight();
+
+    setTimeout(sendCalendarHeight, 500);
+    setTimeout(sendCalendarHeight, 1500);
+  })();
+  </script>
 
 </body>
 </html>
