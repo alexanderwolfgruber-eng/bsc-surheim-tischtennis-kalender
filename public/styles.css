@@ -1665,3 +1665,42 @@ h1 {
   color: white;
   border-color: var(--navy);
 }
+
+/* =========================================
+   AUTOMATISCHE HÖHENANPASSUNG – EINBETTUNG
+   ========================================= */
+
+html.embed,
+html.embed body {
+  height: auto;
+  min-height: 0;
+}
+
+html.embed body {
+  overflow-x: hidden;
+  overflow-y: hidden;
+}
+
+html.embed .shell {
+  height: auto;
+  min-height: 0;
+}
+
+html.embed .calendar {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+/* Smartphone: bisherige 100vh-Begrenzung aufheben */
+@media (max-width: 600px) {
+  html.embed .calendar {
+    min-height: 0;
+  }
+}
+
+/* Navigation bleibt Bestandteil der berechneten Einbettung */
+html.embed .bottom-nav {
+  position: absolute;
+  bottom: 0;
+}
