@@ -363,6 +363,195 @@ async function safeRefresh(env) {
   }
 }
 
+
+/* =========================================
+   LIGATABELLEN – SEPARATER CACHE
+   ========================================= */
+
+const STANDINGS_CACHE_KEY = "bsc-calendar-standings-v1";
+const STANDINGS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
+
+const STANDING_FEEDS = [
+  {
+    id: "herren1", name: "Herren 1", groupId: "523893",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Bezirksklasse_B_Gruppe_8/gruppe/523893/tabelle/gesamt"
+  },
+  {
+    id: "herren2", name: "Herren 2", groupId: "524212",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Bezirksklasse_C_Gruppe_8/gruppe/524212/tabelle/gesamt"
+  },
+  {
+    id: "herren3", name: "Herren 3", groupId: "529837",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Bezirksklasse_D_Gruppe_8/gruppe/529837/tabelle/gesamt"
+  },
+  {
+    id: "jugend1", name: "Jugend 1", groupId: "524312",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/JVR_26--27/jugend-punktspiele-vr/Jugend_19_Bezirksklasse_A_Gruppe_2_(Bayerischer_TTV_-_Oberbayern-Ost)_Vorrunde/gruppe/524312/tabelle/vr"
+  },
+  {
+    id: "jugend2", name: "Jugend 2", groupId: "524481",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/JVR_26--27/jugend-punktspiele-vr/Jugend_19_Bezirksklasse_B_Gruppe_3_(Bayerischer_TTV_-_Oberbayern-Ost)_Vorrunde/gruppe/524481/tabelle/vr"
+  }
+];
+
+function decodeHtmlEntities(value) {
+  return String(value || "")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+
+function cleanCell(html) {
+  return decodeHtmlEntities(
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
+}
+
+function parseStandingTable(html) {
+  const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)]
+    .map(match => match[1]);
+  let best = null;
+
+  for (const table of tables) {
+    const trs = [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+      .map(match => match[1]);
+    if (trs.length < 2) continue;
+
+    const cellRows = trs.map(tr =>
+      [...tr.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+        .map(match => cleanCell(match[1]))
+    ).filter(row => row.length >= 5);
+
+    if (cellRows.length < 2) continue;
+    const header = cellRows[0].map(value => value.toLocaleLowerCase("de-DE"));
+    const score = header.filter(value =>
+      /mannschaft|team|spiele|begegn|punkte|platz|rang|bilanz/.test(value)
+    ).length;
+
+    if (!best || score > best.score) best = { header, rows: cellRows.slice(1), score };
+  }
+
+  if (!best || !best.rows.length) {
+    throw new Error("Keine lesbare Tabelle gefunden (möglicherweise Verifizierungsseite).");
+  }
+
+  const findIndex = patterns => best.header.findIndex(value =>
+    patterns.some(pattern => pattern.test(value))
+  );
+  const indexes = {
+    rank: findIndex([/platz/, /rang/]),
+    team: findIndex([/mannschaft/, /^team$/]),
+    played: findIndex([/begegn/, /^sp(?:iele)?$/]),
+    wins: findIndex([/siege/, /^s$/]),
+    draws: findIndex([/unentschieden/, /^u$/]),
+    losses: findIndex([/niederlagen/, /^n$/]),
+    matches: findIndex([/spielverhältnis/, /spiele.*\+/, /bilanz/]),
+    points: findIndex([/punkte/])
+  };
+
+  const get = (row, key, fallback) => {
+    const index = indexes[key] >= 0 ? indexes[key] : fallback;
+    return index >= 0 && index < row.length ? row[index] : "";
+  };
+
+  const rows = best.rows.map((row, i) => {
+    const team = get(row, "team", 1);
+    if (!team) return null;
+
+    return {
+      rank: get(row, "rank", 0) || String(i + 1),
+      team,
+      played: get(row, "played", 2),
+      wins: get(row, "wins", 3),
+      draws: get(row, "draws", 4),
+      losses: get(row, "losses", 5),
+      matches: get(row, "matches", 6),
+      points: get(row, "points", row.length - 1),
+      isBSC: /bsc\s*surheim/i.test(team)
+    };
+  }).filter(Boolean);
+
+  if (!rows.length) throw new Error("Die Tabelle enthält keine Mannschaftszeilen.");
+  return rows;
+}
+
+async function fetchStanding(feed) {
+  const response = await fetch(feed.url, {
+    headers: {
+      "accept": "text/html,application/xhtml+xml",
+      "user-agent": "Mozilla/5.0 (compatible; BSC-Surheim-Kalender/1.0)"
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(20000)
+  });
+
+  const html = await response.text();
+  if (!response.ok || html.length < 500 || /verify|captcha|robot/i.test(html.slice(0, 3000))) {
+    throw new Error(`myTischtennis nicht erreichbar (HTTP ${response.status}, ${html.length} Zeichen)`);
+  }
+
+  return parseStandingTable(html);
+}
+
+async function refreshStandings(env, previous) {
+  const teams = { ...(previous?.teams || {}) };
+
+  await Promise.all(STANDING_FEEDS.map(async feed => {
+    try {
+      const rows = await fetchStanding(feed);
+      teams[feed.id] = {
+        name: feed.name,
+        rows,
+        updatedAt: new Date().toISOString(),
+        stale: false,
+        error: null,
+        sourceUrl: feed.url
+      };
+    } catch (error) {
+      const old = teams[feed.id];
+      teams[feed.id] = {
+        name: feed.name,
+        rows: old?.rows || [],
+        updatedAt: old?.updatedAt || null,
+        stale: Boolean(old?.rows?.length),
+        error: error.message,
+        sourceUrl: feed.url
+      };
+    }
+  }));
+
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    attemptedAt: new Date().toISOString(),
+    teams
+  };
+  await env.CALENDAR_CACHE.put(STANDINGS_CACHE_KEY, JSON.stringify(payload));
+  return payload;
+}
+
+async function getStandings(env, force = false) {
+  const raw = await env.CALENDAR_CACHE.get(STANDINGS_CACHE_KEY);
+  const previous = raw ? JSON.parse(raw) : null;
+
+  if (
+    !force &&
+    previous?.attemptedAt &&
+    Date.now() - Date.parse(previous.attemptedAt) < STANDINGS_REFRESH_INTERVAL
+  ) return previous;
+
+  return refreshStandings(env, previous);
+}
+
 /* =========================================
    CLOUDFLARE WORKER
    ========================================= */
@@ -377,6 +566,11 @@ export default {
           ({ id, name, color, provider })
         )
       );
+    }
+
+    if (url.pathname === "/api/standings") {
+      const data = await getStandings(env, url.searchParams.get("refresh") === "1");
+      return json(data);
     }
 
     if (url.pathname === "/api/events") {
