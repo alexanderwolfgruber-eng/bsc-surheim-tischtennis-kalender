@@ -1803,3 +1803,73 @@ document.head.appendChild(modernStyles);
 renderAppointmentFilter();
 setPage("overview");
 load();
+
+
+/* =========================================
+   BSC SURHEIM – IFRAME HÖHENANPASSUNG
+   ========================================= */
+
+(function setupIframeHeight() {
+
+  // Nur innerhalb einer Einbettung aktivieren
+  if (window.self === window.top) return;
+
+  let lastHeight = 0;
+  let scheduled = false;
+
+  function updateIframeHeight() {
+
+    if (scheduled) return;
+
+    scheduled = true;
+
+    requestAnimationFrame(() => {
+
+      scheduled = false;
+
+      const shell = document.querySelector(".shell");
+
+      if (!shell) return;
+
+      const height = Math.ceil(
+        shell.getBoundingClientRect().height +
+        90
+      );
+
+      if (height <= 0 || height === lastHeight) return;
+
+      lastHeight = height;
+
+      window.parent.postMessage({
+        type: "bsc-calendar-height",
+        height: height
+      }, "*");
+
+    });
+  }
+
+  const observer = new ResizeObserver(updateIframeHeight);
+
+  observer.observe(document.body);
+  observer.observe(document.querySelector(".shell"));
+
+  const mutationObserver = new MutationObserver(updateIframeHeight);
+
+  mutationObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "class", "style"]
+  });
+
+  window.addEventListener("resize", updateIframeHeight);
+
+  window.addEventListener("load", updateIframeHeight);
+
+  // Erste Höhenberechnung
+  updateIframeHeight();
+
+  setTimeout(updateIframeHeight, 500);
+  setTimeout(updateIframeHeight, 1500);
+
+})();
