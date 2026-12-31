@@ -277,3 +277,226 @@
   #standings-page table.standings-table thead th,
   #standings-page table.standings-table tbody td { padding: 11px 9px !important; }
 }
+
+/* =========================================
+   BSC SURHEIM – EINHEITLICHES APP-DESIGN
+   Gemeinsame Gestaltung für alle Ansichten
+   ========================================= */
+@media screen {
+  :root {
+    --bsc-navy: #18365f;
+    --bsc-navy-deep: #102846;
+    --bsc-blue: #2f65a5;
+    --bsc-green: #22a06b;
+    --bsc-bg: #f2f5f9;
+    --bsc-panel: #ffffff;
+    --bsc-line: #e2e8f0;
+    --bsc-text: #243449;
+    --bsc-muted: #718096;
+    --bg: var(--bsc-bg);
+    --panel: var(--bsc-panel);
+    --soft: #f6f8fb;
+    --line: var(--bsc-line);
+    --text: var(--bsc-text);
+    --muted: var(--bsc-muted);
+    --navy: var(--bsc-navy);
+    --navy-dark: var(--bsc-navy-deep);
+    --shadow: 0 8px 26px rgba(16,40,70,.07);
+  }
+
+  html { background: var(--bsc-bg); }
+  body {
+    background: var(--bsc-bg) !important;
+    color: var(--bsc-text) !important;
+    font-family: Raleway, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell { max-width: 1180px; padding: 22px; }
+  .calendar {
+    overflow: hidden;
+    padding: 0 26px 22px;
+    background: var(--bsc-panel) !important;
+    border: 1px solid var(--bsc-line) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 10px 34px rgba(16,40,70,.07) !important;
+  }
+  .heading {
+    position: relative;
+    min-height: 112px;
+    margin: 0 -26px;
+    padding: 25px 28px;
+    background: linear-gradient(118deg, #102846 0%, #183b68 62%, #24558a 100%) !important;
+    border: 0 !important;
+    color: #fff !important;
+  }
+  .heading::after {
+    content: "";
+    position: absolute;
+    right: 0; bottom: 0;
+    width: 34%; height: 3px;
+    background: linear-gradient(90deg, transparent, #39b980);
+    opacity: .9;
+  }
+  .eyebrow { color: #c8d7e9 !important; letter-spacing: .14em; }
+  h1 {
+    color: #fff !important;
+    font-family: Raleway, system-ui, sans-serif !important;
+    font-size: clamp(24px, 3vw, 30px) !important;
+    font-weight: 800 !important;
+    letter-spacing: -.035em !important;
+  }
+  .heading .muted { color: #c7d5e6 !important; }
+  .logo {
+    width: 58px !important; height: 58px !important;
+    object-fit: contain;
+    border: 2px solid rgba(255,255,255,.2);
+    border-radius: 16px !important;
+    background: rgba(255,255,255,.08);
+    padding: 4px;
+  }
+  .page { padding-top: 24px; }
+  .section-heading { margin-bottom: 14px; }
+  .section-heading h2 {
+    color: var(--bsc-navy) !important;
+    font-size: 17px !important;
+    font-weight: 800 !important;
+    letter-spacing: -.025em;
+  }
+  .section-heading p { color: var(--bsc-muted) !important; }
+
+  /* Einheitliche Karten */
+  .stat-card, .team-overview, .week-event, .modern-event-card,
+  .result-row, .best-team, .empty, .standings-toolbar,
+  .standings-table-wrap, .team-filters {
+    border-radius: 14px !important;
+  }
+  .stat-card {
+    min-height: 104px;
+    padding: 17px 19px !important;
+    border: 1px solid var(--bsc-line) !important;
+    background: linear-gradient(145deg, #fff, #f7f9fc) !important;
+    box-shadow: 0 4px 14px rgba(16,40,70,.035);
+  }
+  .stat-card:hover { border-color: #cbd8e8 !important; background: #f7faff !important; }
+  .stat-label { color: var(--bsc-muted) !important; font-size: 11px; font-weight: 750; }
+  .stat-card strong { color: var(--bsc-navy) !important; font-size: 32px !important; }
+  .stat-foot { color: #8a97a8 !important; }
+  .overview-section { margin-bottom: 30px; }
+  .team-overview {
+    border: 1px solid var(--bsc-line) !important;
+    box-shadow: 0 4px 14px rgba(16,40,70,.035);
+  }
+  .team-overview-item { padding: 14px 16px !important; }
+  .team-overview-item:hover { background: #f5f8fc !important; }
+  .team-name { color: var(--bsc-text); font-weight: 750; }
+
+  /* Buttons und Filter */
+  .group-chip, .filters button, .filter-action, .appointment-filter-button,
+  .text-button, .month-controls button, .maps-link, .match-badge,
+  .home-badge, .day, .nav-item, .team-chip {
+    border-radius: 9px !important;
+  }
+  .group-chip, .appointment-filter-button {
+    padding: 8px 14px !important;
+    border-color: var(--bsc-line) !important;
+    background: #fff !important;
+    color: #52647b !important;
+    font-weight: 750 !important;
+  }
+  .group-chip.active, .appointment-filter-button.active,
+  .filters button.active, .month-controls .today {
+    background: var(--bsc-navy) !important;
+    border-color: var(--bsc-navy) !important;
+    color: #fff !important;
+  }
+  .team-filters { padding: 10px !important; background: #f6f8fb !important; border-color: var(--bsc-line) !important; }
+  .team-chip { padding: 7px 10px !important; font-weight: 700; }
+  .filter-action, .text-button {
+    border: 1px solid var(--bsc-line) !important;
+    background: #fff !important;
+    color: var(--bsc-navy) !important;
+    font-weight: 750 !important;
+  }
+  .filter-action:hover, .text-button:hover { background: #f3f7fc !important; }
+  .subtle-link { color: var(--bsc-blue) !important; font-weight: 800; }
+
+  /* Termine und Ergebnisse */
+  .event-list { gap: 9px !important; }
+  .modern-event-card, .result-row {
+    border: 1px solid var(--bsc-line) !important;
+    background: #fff !important;
+    box-shadow: 0 3px 12px rgba(16,40,70,.035);
+  }
+  .modern-event-card .details { padding: 13px 15px !important; }
+  .event-title { color: var(--bsc-text) !important; font-weight: 800 !important; }
+  .event-team { color: var(--bsc-blue) !important; }
+  .event-date { color: #52647b !important; }
+  .home-badge, .match-badge { border-color: #dce6f1 !important; background: #f0f5fb !important; color: var(--bsc-navy) !important; }
+  .countdown, .match-badge.countdown { background: var(--bsc-green) !important; border-color: var(--bsc-green) !important; color: #fff !important; }
+  .maps-link { background: var(--bsc-navy) !important; padding: 7px 11px !important; }
+  .result-row { padding: 13px 15px !important; }
+  .result-row strong { color: var(--bsc-navy) !important; }
+  .best-team { background: var(--bsc-navy-deep) !important; border-color: var(--bsc-navy-deep) !important; }
+
+  /* Monatskalender */
+  .monthbar { padding: 17px 0 14px !important; }
+  .month-controls strong { color: var(--bsc-navy) !important; font-size: 18px !important; }
+  .month-controls button { border-color: var(--bsc-line) !important; }
+  .month-controls .nav { background: #f6f8fb !important; }
+  .month-controls .today { padding: 8px 13px !important; }
+  .legend { color: var(--bsc-muted) !important; }
+  .day {
+    border-color: var(--bsc-line) !important;
+    background: #fff !important;
+    box-shadow: 0 1px 3px rgba(16,40,70,.025);
+  }
+  .day.outside { background: #f7f9fc !important; }
+  .day.today { border-color: var(--bsc-blue) !important; background: #f2f7ff !important; }
+  .weekday { color: #687b92 !important; letter-spacing: .04em; }
+
+  /* Fußbereich und Navigation */
+  .footer { border-color: var(--bsc-line) !important; color: #8995a5 !important; }
+  .bottom-nav {
+    border-color: rgba(216,225,236,.95) !important;
+    background: rgba(255,255,255,.94) !important;
+    box-shadow: 0 -5px 24px rgba(16,40,70,.07);
+  }
+  .nav-item { color: #718096 !important; font-weight: 750 !important; }
+  .nav-item.active { background: #eaf1fa !important; color: var(--bsc-navy) !important; }
+  .nav-item.active .nav-icon { color: var(--bsc-blue) !important; }
+  .empty { border-color: var(--bsc-line) !important; background: #f7f9fc !important; }
+}
+
+@media screen and (min-width: 900px) {
+  .overview-stats { gap: 16px !important; }
+  .overview-section { margin-bottom: 34px; }
+  .toolbar.compact-toolbar { padding: 18px 0 !important; }
+}
+@media screen and (max-width: 700px) {
+  .shell { padding: 0 !important; }
+  .calendar {
+    padding: 0 14px 18px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .heading { margin: 0 -14px !important; padding: 20px 16px !important; min-height: 96px; }
+  .logo { width: 48px !important; height: 48px !important; border-radius: 13px !important; }
+  .page { padding-top: 19px !important; }
+  .overview-stats { gap: 9px !important; margin-bottom: 23px !important; }
+  .stat-card { min-height: 94px; padding: 13px !important; }
+  .stat-card strong { font-size: 28px !important; }
+  .section-heading h2 { font-size: 16px !important; }
+  .bottom-nav { padding-right: 7px !important; padding-left: 7px !important; }
+  .nav-item { font-size: 10px !important; padding: 6px 3px !important; }
+  .nav-icon { font-size: 18px !important; }
+}
+
+@media screen and (max-width: 390px) {
+  .eyebrow { font-size: 9px !important; }
+  h1 { font-size: 23px !important; }
+  .overview-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .stat-card strong { font-size: 25px !important; }
+  .month-controls { gap: 5px !important; }
+  .month-controls strong { min-width: 125px !important; font-size: 15px !important; }
+}
