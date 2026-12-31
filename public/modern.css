@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600;700&family=Raleway:wght@400;500;600;700;800&display=swap');
+
 /* Moderner Look – ergänzt styles.css */
 @media screen {
   .calendar { border-radius: 22px; }
@@ -47,37 +49,70 @@
   }
 }
 
-/* Dunkelmodus: folgt der Handy-Einstellung */
-@media screen and (prefers-color-scheme: dark) {
+/* Minimalistisch */
+.logo { width: 52px; height: 52px; border-radius: 50%; }
+
+.best-team {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-bottom: 10px; padding: 14px;
+  border: 1px solid var(--line); border-radius: 14px;
+}
+.best-team strong { font-size: 20px; }
+.best-team small { color: var(--muted); }
+
+@media screen {
+  .calendar { border: 0; box-shadow: none; }
+  .heading { background: var(--panel); color: var(--text); border-bottom: 1px solid var(--line); }
+  .eyebrow, .muted { color: var(--muted); }
+  .dot { display: none; }
+  .stat-card, .week-event, .team-overview, .modern-event-card,
+  .empty, .result-row {
+    box-shadow: none; border-radius: 14px;
+  }
+  .modern-event-card { background: var(--panel); border-color: var(--line); }
+  .stat-card { background: var(--panel); }
+}
+
+/* Stil der Vereinshomepage */
+@media screen {
   :root {
-    color-scheme: dark;
-    --bg: #0b1120;
-    --panel: #121a2b;
-    --soft: #182236;
-    --line: #26324a;
-    --text: #e8edf6;
-    --muted: #95a1b7;
-    --navy: #a9c5ff;
+    --navy: #2d4a7a; --navy-dark: #0d2a50;
+    --text: #4a5868; --muted: #7d8898;
+    --bg: #fbfbfb; --line: #e4e6ea; --soft: #f5f6f8;
   }
-  .week-event, .team-overview, .team-overview-item, .group-chip,
-  .team-chip, .filters button, .month-controls button, .day,
-  .text-button, .event-modal-card, .event-modal-close {
-    background: var(--panel);
-    color: var(--text);
+  body, button { font-family: Raleway, system-ui, sans-serif; font-variant-numeric: lining-nums; }
+  h1, .section-heading h2, .best-team strong {
+    font-family: "Josefin Sans", Raleway, sans-serif; font-weight: 700;
   }
-  .stat-card:hover, .team-overview-item:hover, .day.today,
-  .day.outside, .nav-item.active, .event-modal-icon {
-    background: var(--soft);
+  .calendar { border-radius: 0; }
+  .logo { border-radius: 0; }
+  .heading { border-bottom: 1px solid #d5d7db; }
+
+  /* Eckige Formen wie auf der Homepage */
+  .stat-card, .week-event, .team-overview, .modern-event-card, .empty,
+  .result-row, .best-team, .group-chip, .team-chip, .team-filters,
+  .filters button, .appointment-filter-button, .text-button, .day,
+  .nav-item, .maps-link, .match-badge, .event-modal-card {
+    border-radius: 3px;
   }
-  .group-chip.active, .filters button.active,
-  .month-controls .today, .maps-link {
-    background: #2563eb; border-color: #2563eb; color: #fff;
+  .best-team { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
+  .best-team small { color: #c5d0e2; }
+  .group-chip.active, .filters button.active, .month-controls .today,
+  .appointment-filter-button.active, .countdown, .match-badge.countdown {
+    background: var(--navy); border-color: var(--navy); color: #fff;
   }
-  .bottom-nav { background: rgba(18,26,43,.96); }
-  .modern-event-card { background: color-mix(in srgb, var(--event-color) 9%, var(--panel)); }
-  .event { background: color-mix(in srgb, var(--event-color) 24%, var(--panel)); color: var(--text); }
-  .day-number, .event-date { color: var(--text); }
-  .match-badge { background: var(--soft); border-color: var(--line); }
-  .match-badge.countdown { background: #2563eb; }
-  .error-details { background: #2a2414; border-color: #5c4d22; color: #f0d999; }
+  .nav-item.active { background: var(--navy); color: #fff; }
+  .nav-item.active .nav-icon { color: #fff; }
+
+  /* Eingebettet: ohne eigene Kopfzeile, Reiter oben */
+  .embed body { padding: 52px 0 0; background: transparent; }
+  .embed .shell { padding: 0; }
+  .embed .calendar { min-height: 0; padding: 0 12px 12px; border: 0; box-shadow: none; }
+  .embed .heading { display: none; }
+  .embed .bottom-nav {
+    top: 0; bottom: auto; padding: 6px;
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  }
+  .embed .nav-item { flex-direction: row; gap: 0; padding: 9px; font-size: 13px; }
+  .embed .nav-icon { display: none; }
 }
