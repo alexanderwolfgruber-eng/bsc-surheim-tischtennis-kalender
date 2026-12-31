@@ -592,7 +592,7 @@ function renderLastResults() {
     section.id = "last-results";
     section.className = "overview-section";
 
-    // Ergebnis-Kachel direkt NACH der Wochenübersicht einfügen
+    // Ergebnisbereich direkt nach der Wochenübersicht einfügen.
     const weekSection = $("week-events").closest(".overview-section");
 
     if (weekSection) {
@@ -603,26 +603,46 @@ function renderLastResults() {
   }
 
   const events = getPastMyTischtennisEvents()
-    .filter(e => e.result)
+    .filter(e => e.result && /^\d+\s*:\s*\d+$/.test(String(e.result).trim()))
     .slice(0, 5);
 
-  section.hidden = !events.length;
+  const outcomeLabels = {
+    win: "Sieg",
+    draw: "Unentschieden",
+    loss: "Niederlage"
+  };
 
+  section.hidden = !events.length;
   section.innerHTML = `
-    <div class="section-heading"><div><h2>Letzte Ergebnisse</h2></div></div>
-    <div class="overview-events">
-      ${events.map(e => `
-        <article class="result-row">
-          <i class="form-dot ${outcome(e)}"></i>
-          <div class="result-main">
-            <div class="week-team">
-              ${escapeHTML(e.source || getFeedName(e.sourceId))} · ${fmtShortDate.format(getEventStart(e))}
+    <div class="section-heading">
+      <div>
+        <h2>Letzte Ergebnisse</h2>
+        <p class="results-subtitle">Die zuletzt gespielten Begegnungen</p>
+      </div>
+    </div>
+    <div class="overview-events results-list">
+      ${events.map(e => {
+        const resultType = outcome(e);
+        const homeAway = isHome(e) ? "Heimspiel" : "Auswärtsspiel";
+        return `
+          <article class="result-row result-card result-${resultType}">
+            <span class="result-status" aria-label="${outcomeLabels[resultType]}">
+              <i class="form-dot ${resultType}"></i>
+              <span>${outcomeLabels[resultType]}</span>
+            </span>
+            <div class="result-main">
+              <div class="result-meta">
+                <span class="result-team">${escapeHTML(e.source || getFeedName(e.sourceId))}</span>
+                <span class="result-separator">·</span>
+                <span>${fmtShortDate.format(getEventStart(e))}</span>
+                <span class="result-homeaway">${homeAway}</span>
+              </div>
+              <div class="result-opponent">${escapeHTML(e.title)}</div>
             </div>
-            <div class="week-title">${escapeHTML(e.title)}</div>
-          </div>
-          <strong>${escapeHTML(e.result)}</strong>
-        </article>
-      `).join("")}
+            <strong class="result-score">${escapeHTML(e.result)}</strong>
+          </article>
+        `;
+      }).join("")}
     </div>
   `;
 }
