@@ -1932,7 +1932,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=3";
+modernStyles.href = "/modern.css?v=4";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
