@@ -1,9 +1,8 @@
-
 import ICAL from "ical.js";
 
 /* =========================================
    BSC SURHEIM – KALENDER BACKEND
-   Spiele + Ergebnisse: Vereinsspielplan
+   Spiele + Ergebnisse: Vereinsspielplan (1 Abruf)
    Allgemeine Termine: iCloud
    ========================================= */
 
@@ -36,10 +35,9 @@ const LOCK_DURATION = 120;
 
 const SCHEDULE_URL =
   "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/spielplan";
-
 const ROUTE_ID =
   "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/spielplan";
-
+// Halbserien getrennt abfragen (Vorrunde wie im Test)
 const PERIODS = [
   ["2026-09-01", "2026-12-31"],
   ["2027-01-01", "2027-04-30"]
@@ -136,47 +134,30 @@ function parseFeed(feed, ics) {
    VEREINSSPIELPLAN
    ========================================= */
 
+// Ordnet ein Spiel der eigenen Mannschaft zu (auch Pokal)
 function findTeam(meeting, side) {
-  if (String(meeting[`team_${side}_club_id`]) !== CLUB_ID) {
-    return null;
-  }
+  if (String(meeting[`team_${side}_club_id`]) !== CLUB_ID) return null;
 
   const teams = FEEDS.filter(f => f.teamId);
-
-  const byId = teams.find(
-    f => f.teamId === String(meeting[`team_${side}_id`])
-  );
-
+  const byId = teams.find(f => f.teamId === String(meeting[`team_${side}_id`]));
   if (byId) return byId;
 
   const youth = /J\d\d|Jugend/i.test(
     `${meeting.league_short_name} ${meeting.league_name}`
   );
+  const roman = String(meeting[`team_${side}`]).trim().match(/\s(II|III|IV)$/);
+  const number = roman ? { II: 2, III: 3, IV: 4 }[roman[1]] : 1;
 
-  const roman = String(meeting[`team_${side}`])
-    .trim()
-    .match(/\s(II|III|IV)$/);
-
-  const number = roman
-    ? { II: 2, III: 3, IV: 4 }[roman[1]]
-    : 1;
-
-  return teams.find(
-    f => f.youth === youth && f.number === number
-  ) || null;
+  return teams.find(f => f.youth === youth && f.number === number) || null;
 }
 
 function toEvent(meeting, feed) {
   const start = new Date(meeting.date);
-
   if (Number.isNaN(start.getTime())) return null;
 
   const place = meeting.location || {};
-
   const done =
-    meeting.state === "done" ||
-    meeting.is_meeting_complete === true;
-
+    meeting.state === "done" || meeting.is_meeting_complete === true;
   const hasScore =
     /^\d+$/.test(String(meeting.matches_won)) &&
     /^\d+$/.test(String(meeting.matches_lost));
@@ -195,9 +176,7 @@ function toEvent(meeting, feed) {
       [place.zip, place.city].filter(Boolean).join(" ")
     ].filter(Boolean).join(", "),
     start: start.toISOString(),
-    end: new Date(
-      start.getTime() + 3 * 60 * 60 * 1000
-    ).toISOString(),
+    end: new Date(start.getTime() + 3 * 60 * 60 * 1000).toISOString(),
     allDay: false,
     result: done && hasScore
       ? `${meeting.matches_won}:${meeting.matches_lost}`
@@ -205,210 +184,104 @@ function toEvent(meeting, feed) {
   };
 }
 
-/* =========================================
-   FEHLERERKENNUNG
-   ========================================= */
-
-function getRetryAfter(response) {
-  const seconds = Number(
-    response.headers.get("Retry-After")
-  );
-
-  return Date.now() + (
-    seconds > 0
-      ? seconds * 1000
-      : RATE_LIMIT_DELAY
-  );
-}
-
-function isVerificationResponse(response, text = "") {
-  const redirect =
-    response.headers.get("x-remix-redirect") || "";
-
-  const responseUrl = response.url || "";
-
-  return (
-    response.status === 204 ||
-    /\/verify(?:\?|$)/i.test(redirect) ||
-    /\/verify(?:\?|$)/i.test(responseUrl) ||
-    /\/verify(?:\?|$)/i.test(text)
-  );
-}
-
-function createVerificationError(response) {
-  const error = new Error(
-    `myTischtennis verlangt eine Verifizierung (HTTP ${response.status}).`
-  );
-
-  error.retryAfter = Date.now() + RATE_LIMIT_DELAY;
-
-  return error;
-}
-
-/* =========================================
-   ZEITRAUM LADEN
-   ========================================= */
-
 async function loadPeriod([from, to]) {
   const url = new URL(SCHEDULE_URL);
-
   url.searchParams.set("_data", ROUTE_ID);
   url.searchParams.set("date_start", from);
   url.searchParams.set("date_end", to);
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      "accept": "application/json"
-    },
-    signal: AbortSignal.timeout(30000)
-  });
+  // Ohne eigene Header: so hat der Test funktioniert
+  const response = await fetch(url.toString());
 
-  if (response.status === 429) {
-    const error = new Error("myTischtennis: HTTP 429.");
-    error.retryAfter = getRetryAfter(response);
+  if (!response.ok) {
+    const error = new Error(`Spielplan: HTTP ${response.status}`);
+    if (response.status === 429) error.retryAfter = getRetryAfter(response);
     throw error;
-  }
-
-  if (response.status === 204) {
-    throw createVerificationError(response);
   }
 
   const text = await response.text();
-
-  if (isVerificationResponse(response, text)) {
-    throw createVerificationError(response);
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      `Spielplan: HTTP ${response.status}`
-    );
-  }
-
   let data;
-
   try {
     data = JSON.parse(text);
   } catch {
-    const error = new Error(
-      `Spielplan nicht lesbar (HTTP ${response.status}, ${text.length} Zeichen).`
+    const target = response.headers.get("x-remix-redirect");
+    throw new Error(
+      `Spielplan nicht lesbar (HTTP ${response.status}, ${text.length} Zeichen` +
+      (target ? `, Weiterleitung: ${target}` : "") + ")"
     );
-
-    throw error;
   }
 
-  const meetings = Object.values(
-    data?.data || {}
-  ).filter(Array.isArray).flat();
+  // Antwort ist nach Datum gruppiert
+  const meetings = Object.values(data?.data || {}).filter(Array.isArray).flat();
 
   return meetings.flatMap(meeting =>
     ["home", "away"].flatMap(side => {
       const feed = findTeam(meeting, side);
       const event = feed && toEvent(meeting, feed);
-
       return event ? [event] : [];
     })
   );
 }
 
-/* =========================================
-   ALLE ZEITRÄUME LADEN
-   ========================================= */
-
 async function loadSchedule() {
   const events = [];
   const loaded = [];
-  const errors = [];
+  let error = null;
   let retryAfter = 0;
 
   for (const period of PERIODS) {
     try {
-      const result = await loadPeriod(period);
-
-      events.push(...result);
+      events.push(...await loadPeriod(period));
       loaded.push(period);
-
     } catch (e) {
-      errors.push(
-        `${period[0]} bis ${period[1]}: ${e.message}`
-      );
-
-      if (e.retryAfter) {
-        retryAfter = e.retryAfter;
-        break;
-      }
+      error = `${period[0]} bis ${period[1]}: ${e.message}`;
+      retryAfter = e.retryAfter || 0;
+      if (retryAfter) break;
     }
   }
 
-  return {
-    events,
-    loaded,
-    error: errors.length ? errors.join(" | ") : null,
-    retryAfter
-  };
+  return { events, loaded, error, retryAfter };
+}
+
+function getRetryAfter(response) {
+  const seconds = Number(response.headers.get("Retry-After"));
+  return Date.now() + (seconds > 0 ? seconds * 1000 : RATE_LIMIT_DELAY);
 }
 
 /* =========================================
-   ICLOUD
+   AKTUALISIEREN
    ========================================= */
 
 async function loadICloud(feed) {
   const response = await fetch(feed.url, {
-    headers: {
-      "accept": "text/calendar"
-    },
+    headers: { "accept": "text/calendar" },
     signal: AbortSignal.timeout(20000)
   });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return parseFeed(feed, await response.text());
 }
 
-/* =========================================
-   KALENDER AKTUALISIEREN
-   ========================================= */
-
 async function refreshCalendar(env, previous) {
-  const old = id =>
-    (previous?.events || []).filter(
-      e => e.sourceId === id
-    );
+  const old = id => (previous?.events || []).filter(e => e.sourceId === id);
+  const oldFeed = id => (previous?.feeds || []).find(f => f.id === id) || {};
 
-  const oldFeed = id =>
-    (previous?.feeds || []).find(
-      f => f.id === id
-    ) || {};
-
-  let schedule = {
-    events: [],
-    loaded: [],
-    error: null,
-    retryAfter: 0
-  };
-
+  let schedule = { events: [], loaded: [], error: null };
   let retryAfter = previous?.retryAfter || 0;
 
   if (retryAfter > Date.now()) {
-    schedule.error =
-      "Automatische Pause nach Verifizierung oder HTTP 429.";
+    schedule.error = "Wartezeit nach HTTP 429.";
   } else {
     schedule = await loadSchedule();
     retryAfter = schedule.retryAfter;
   }
 
-  // Nur erfolgreich geladene Zeiträume ersetzen alte Daten.
-  const covered = event =>
-    schedule.loaded.some(([from, to]) => {
-      const date = event.start.slice(0, 10);
-      return date >= from && date <= to;
-    });
+  // Liegt ein Termin in einem erfolgreich geladenen Zeitraum?
+  const covered = e => schedule.loaded.some(
+    ([from, to]) => e.start.slice(0, 10) >= from && e.start.slice(0, 10) <= to
+  );
 
   const events = [];
   const feeds = [];
-
   let successfulUpdates = 0;
 
   for (const feed of FEEDS) {
@@ -416,23 +289,11 @@ async function refreshCalendar(env, previous) {
     let error = null;
 
     if (feed.teamId) {
-      // Schon ein erfolgreich geladener Zeitraum reicht.
-      // Auch eine leere Ergebnisliste ist ein Erfolg.
-      if (schedule.loaded.length > 0) {
-        const found = schedule.events.filter(
-          event => event.sourceId === feed.id
-        );
-
-        list = [
-          ...found,
-          ...old(feed.id).filter(
-            event => !covered(event)
-          )
-        ];
+      const found = schedule.events.filter(e => e.sourceId === feed.id);
+      if (found.length) {
+        list = [...found, ...old(feed.id).filter(e => !covered(e))];
       }
-
       error = schedule.error;
-
     } else {
       try {
         list = await loadICloud(feed);
@@ -441,14 +302,8 @@ async function refreshCalendar(env, previous) {
       }
     }
 
-    if (list !== null) {
-      successfulUpdates++;
-    }
-
-    const current = list !== null
-      ? list
-      : old(feed.id);
-
+    if (list) successfulUpdates++;
+    const current = list || old(feed.id);
     events.push(...current);
 
     feeds.push({
@@ -459,7 +314,7 @@ async function refreshCalendar(env, previous) {
       count: current.length,
       stale: Boolean(error),
       error,
-      lastSuccessAt: list !== null
+      lastSuccessAt: list
         ? new Date().toISOString()
         : oldFeed(feed.id).lastSuccessAt || null
     });
@@ -467,11 +322,9 @@ async function refreshCalendar(env, previous) {
 
   const payload = {
     version: VERSION,
-
     updatedAt: successfulUpdates
       ? new Date().toISOString()
       : previous?.updatedAt || null,
-
     attemptedAt: new Date().toISOString(),
     successfulUpdates,
     retryAfter,
@@ -479,30 +332,14 @@ async function refreshCalendar(env, previous) {
     feeds
   };
 
-  await env.CALENDAR_CACHE.put(
-    CACHE_KEY,
-    JSON.stringify(payload)
-  );
-
+  await env.CALENDAR_CACHE.put(CACHE_KEY, JSON.stringify(payload));
   return payload;
 }
 
-/* =========================================
-   SICHERES AKTUALISIEREN
-   ========================================= */
-
 async function safeRefresh(env) {
   const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
-
-  const previous = raw
-    ? JSON.parse(raw)
-    : null;
-
-  const empty = {
-    updatedAt: null,
-    events: [],
-    feeds: []
-  };
+  const previous = raw ? JSON.parse(raw) : null;
+  const empty = { updatedAt: null, events: [], feeds: [] };
 
   if (await env.CALENDAR_CACHE.get(LOCK_KEY)) {
     return previous || empty;
@@ -510,19 +347,14 @@ async function safeRefresh(env) {
 
   if (
     previous?.version === VERSION &&
-    Date.now() - Date.parse(previous.attemptedAt) <
-      REFRESH_INTERVAL
+    Date.now() - Date.parse(previous.attemptedAt) < REFRESH_INTERVAL
   ) {
     return previous;
   }
 
-  await env.CALENDAR_CACHE.put(
-    LOCK_KEY,
-    "running",
-    {
-      expirationTtl: LOCK_DURATION
-    }
-  );
+  await env.CALENDAR_CACHE.put(LOCK_KEY, "running", {
+    expirationTtl: LOCK_DURATION
+  });
 
   try {
     return await refreshCalendar(env, previous);
@@ -541,28 +373,19 @@ export default {
 
     if (url.pathname === "/api/feeds") {
       return json(
-        FEEDS.map(({ id, name, color, provider }) => ({
-          id,
-          name,
-          color,
-          provider
-        }))
+        FEEDS.map(({ id, name, color, provider }) =>
+          ({ id, name, color, provider })
+        )
       );
     }
 
     if (url.pathname === "/api/events") {
-      const raw = await env.CALENDAR_CACHE.get(
-        CACHE_KEY
-      );
+      const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+      const cached = raw ? JSON.parse(raw) : null;
 
-      const cached = raw
-        ? JSON.parse(raw)
-        : null;
-
+      // Nach dem Umbau oder bei leerem Speicher sofort neu laden
       return json(
-        cached?.version === VERSION
-          ? cached
-          : await safeRefresh(env)
+        cached?.version === VERSION ? cached : await safeRefresh(env)
       );
     }
 
@@ -570,14 +393,10 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    return new Response("Not found", {
-      status: 404
-    });
+    return new Response("Not found", { status: 404 });
   },
 
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(
-      safeRefresh(env)
-    );
+    ctx.waitUntil(safeRefresh(env));
   }
 };
