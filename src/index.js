@@ -29,7 +29,7 @@ const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
 const VERSION = 5;
 
-const REFRESH_INTERVAL = 55 * 60 * 1000;
+const REFRESH_INTERVAL = 6 * 60 * 60 * 1000 - 60000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
 const LOCK_DURATION = 120;
 
