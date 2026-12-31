@@ -11,7 +11,10 @@ const state = {
   page: "overview",
   homeOnly: false,
   appointmentFilter: "upcoming",
-  loading: false
+  loading: false,
+  standings: {},
+  standingsTeam: "herren1",
+  standingsLoading: false
 };
 
 const $ = id => document.getElementById(id);
@@ -491,6 +494,7 @@ function setPage(page) {
   $("overview-page").hidden = page !== "overview";
   $("appointments-page").hidden = page !== "appointments";
   $("calendar-page").hidden = page !== "calendar";
+  $("standings-page").hidden = page !== "standings";
 
   document.querySelectorAll(".nav-item").forEach(button => {
     button.classList.toggle(
@@ -502,12 +506,15 @@ function setPage(page) {
   const titles = {
     overview: "Überblick",
     appointments: "Termine",
-    calendar: "Kalender"
+    calendar: "Kalender",
+    standings: "Tabellen"
   };
 
   $("page-title").textContent = titles[page];
 
   render();
+
+  if (page === "standings") loadStandings();
 
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1769,6 +1776,117 @@ $("info-button").addEventListener("click", () => {
   }
 });
 
+
+/* =========================================
+   TABELLEN
+   ========================================= */
+
+const STANDING_TEAM_NAMES = {
+  herren1: "Herren 1",
+  herren2: "Herren 2",
+  herren3: "Herren 3",
+  jugend1: "Jugend 1",
+  jugend2: "Jugend 2"
+};
+
+function escapeStanding(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function renderStandings() {
+  const team = state.standings[state.standingsTeam];
+  const content = $("standings-content");
+  if (!team) {
+    content.innerHTML = "";
+    return;
+  }
+
+  const rows = Array.isArray(team.rows) ? team.rows : [];
+  if (!rows.length) {
+    content.innerHTML = `<div class="standings-empty">Für ${escapeStanding(STANDING_TEAM_NAMES[state.standingsTeam])} liegen derzeit keine Tabellendaten vor.</div>`;
+    return;
+  }
+
+  content.innerHTML = `
+    <div class="standings-table-wrap">
+      <table class="standings-table">
+        <thead><tr>
+          <th>Pl.</th><th>Mannschaft</th><th>Sp.</th>
+          <th>S</th><th>U</th><th>N</th><th>Spiele</th><th>Punkte</th>
+        </tr></thead>
+        <tbody>
+          ${rows.map(row => `
+            <tr class="${row.isBSC ? "bsc-row" : ""}">
+              <td class="rank">${escapeStanding(row.rank)}</td>
+              <td class="club-name">${escapeStanding(row.team)}</td>
+              <td>${escapeStanding(row.played)}</td>
+              <td>${escapeStanding(row.wins)}</td>
+              <td>${escapeStanding(row.draws)}</td>
+              <td>${escapeStanding(row.losses)}</td>
+              <td>${escapeStanding(row.matches)}</td>
+              <td class="points">${escapeStanding(row.points)}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+async function loadStandings(force = false) {
+  if (state.standingsLoading) return;
+  const teamSelect = $("standings-team");
+  if (teamSelect) state.standingsTeam = teamSelect.value || state.standingsTeam;
+
+  state.standingsLoading = true;
+  $("standings-refresh").disabled = true;
+  $("standings-status").textContent = "Tabellendaten werden geladen …";
+
+  try {
+    const response = await fetch(`/api/standings${force ? "?refresh=1" : ""}`, {
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`Serverfehler ${response.status}`);
+    const data = await response.json();
+    state.standings = data.teams || {};
+
+    const selected = state.standings[state.standingsTeam];
+    if (selected?.error) {
+      $("standings-status").textContent =
+        `${selected.stale ? "Gespeicherter Tabellenstand" : "Tabelle derzeit nicht verfügbar"} · ${selected.error}`;
+    } else if (selected?.updatedAt) {
+      $("standings-status").textContent =
+        `${selected.stale ? "Letzter gespeicherter Stand" : "Aktualisiert"}: ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" }).format(new Date(selected.updatedAt))}`;
+    } else {
+      $("standings-status").textContent = "Noch keine Tabellendaten verfügbar.";
+    }
+    renderStandings();
+  } catch (error) {
+    $("standings-status").textContent = `Tabellen konnten nicht geladen werden: ${error.message}`;
+    renderStandings();
+  } finally {
+    state.standingsLoading = false;
+    $("standings-refresh").disabled = false;
+  }
+}
+
+$("standings-team").addEventListener("change", () => {
+  state.standingsTeam = $("standings-team").value;
+  renderStandings();
+  const current = state.standings[state.standingsTeam];
+  if (!current) loadStandings();
+  else {
+    $("standings-status").textContent = current.error
+      ? `Gespeicherter Stand · ${current.error}`
+      : current.updatedAt
+        ? `Aktualisiert: ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" }).format(new Date(current.updatedAt))}`
+        : "Noch keine Tabellendaten verfügbar.";
+  }
+});
+
+$("standings-refresh").addEventListener("click", () => loadStandings(true));
+
 /* =========================================
    RENDER-STEUERUNG
    ========================================= */
@@ -1789,6 +1907,10 @@ function render() {
 
   if (state.page === "calendar") {
     renderMonth();
+  }
+
+  if (state.page === "standings") {
+    renderStandings();
   }
 
   renderErrorDetails();
