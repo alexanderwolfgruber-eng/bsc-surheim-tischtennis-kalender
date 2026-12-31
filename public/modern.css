@@ -569,3 +569,69 @@
   .result-main { grid-column: 1 / 2; grid-row: 2; }
   .result-row .result-score { grid-column: 2; grid-row: 1 / span 2; min-width: 54px; font-size: 17px !important; }
 }
+
+
+/* =========================================
+   MANNSCHAFTSPROFILE – BSC SURHEIM
+   ========================================= */
+#teams-page .profile-page-heading { margin-bottom: 16px; }
+.team-profile-list { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 18px; }
+.profile-team-chip { display:flex; align-items:center; gap:8px; border:1px solid #dce5ef; border-radius:999px; padding:9px 13px; background:#fff; color:#34465d; font:inherit; font-size:12px; font-weight:800; cursor:pointer; transition:.18s ease; }
+.profile-team-chip.active { color:#fff; background:#18385f; border-color:#18385f; box-shadow:0 4px 12px rgba(24,56,95,.16); }
+.profile-team-chip small { font-size:10px; opacity:.72; font-weight:650; }
+.profile-team-dot { display:inline-block; flex:0 0 auto; width:9px; height:9px; border-radius:50%; background:var(--team-color,#315b91); }
+.profile-team-dot.large { width:13px; height:13px; box-shadow:0 0 0 5px rgba(255,255,255,.14); }
+.profile-hero { position:relative; overflow:hidden; padding:24px; border-radius:18px; color:#fff; background:linear-gradient(125deg,#142f52 0%,#214d7d 70%,#286b69 100%); box-shadow:0 9px 26px rgba(19,48,81,.16); }
+.profile-hero:after { content:""; position:absolute; width:220px; height:220px; border:1px solid rgba(255,255,255,.09); border-radius:50%; right:-65px; top:-105px; box-shadow:0 0 0 24px rgba(255,255,255,.025),0 0 0 50px rgba(255,255,255,.02); pointer-events:none; }
+.profile-hero-top { display:flex; align-items:center; gap:10px; }
+.profile-season { color:rgba(255,255,255,.68); font-size:10px; font-weight:850; letter-spacing:.12em; }
+.profile-hero h2 { margin:13px 0 3px; color:#fff; font-size:27px; font-weight:900; letter-spacing:-.03em; }
+.profile-hero p { margin:0; color:rgba(255,255,255,.72); font-size:12px; }
+.profile-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:22px 0 15px; }
+.profile-stat-grid div { padding:12px 10px; border:1px solid rgba(255,255,255,.13); border-radius:11px; background:rgba(255,255,255,.09); }
+.profile-stat-grid strong { display:block; color:#fff; font-size:24px; line-height:1.1; font-weight:900; font-variant-numeric:tabular-nums; }
+.profile-stat-grid small { display:block; margin-top:5px; color:rgba(255,255,255,.68); font-size:10px; font-weight:700; }
+.profile-winbar { height:6px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.18); }
+.profile-winbar span { display:block; height:100%; border-radius:99px; background:#55d49b; }
+.profile-win-caption { display:block; margin-top:7px; color:rgba(255,255,255,.7); font-size:10px; }
+.profile-two-col { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; margin-top:14px; }
+.profile-panel { min-width:0; margin-top:14px; padding:17px; border:1px solid #e1e8f0; border-radius:15px; background:#fff; box-shadow:0 3px 13px rgba(16,40,70,.04); }
+.profile-two-col .profile-panel { margin-top:0; }
+.profile-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:13px; }
+.profile-panel-heading h3 { margin:0; color:#1b3658; font-size:14px; font-weight:900; }
+.profile-panel-heading>span { color:#8a97a8; font-size:10px; font-weight:700; }
+.profile-rank { display:flex; align-items:center; gap:12px; }
+.profile-rank>strong { display:grid; place-items:center; width:43px; height:43px; border-radius:12px; background:#eaf1f8; color:#18385f; font-size:21px; font-weight:900; }
+.profile-rank b,.profile-rank small { display:block; }
+.profile-rank b { color:#30435a; font-size:12px; }
+.profile-rank small { margin-top:4px; color:#8793a2; font-size:10px; }
+.profile-muted { margin:0; color:#8390a0; font-size:12px; line-height:1.55; }
+.profile-record { display:flex; align-items:center; justify-content:space-between; padding:7px 0; color:#617087; font-size:12px; }
+.profile-record + .profile-record { border-top:1px solid #edf1f5; }
+.profile-record span { display:flex; align-items:center; gap:8px; }
+.profile-record b { color:#273d58; font-size:13px; font-weight:900; }
+.record-dot { display:inline-block; width:8px; height:8px; border-radius:50%; }
+.record-dot.win { background:#16a36a; }.record-dot.draw { background:#94a3b8; }.record-dot.loss { background:#e05252; }
+.profile-match-list { display:grid; gap:8px; }
+.profile-match { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px 12px; padding:11px 12px; border:1px solid #e8edf3; border-left:3px solid #94a3b8; border-radius:10px; background:#fbfcfe; }
+.profile-result-win { border-left-color:#16a36a; }.profile-result-loss { border-left-color:#e05252; }.profile-result-draw { border-left-color:#94a3b8; }
+.profile-match-main { min-width:0; }
+.profile-match-main strong { display:block; overflow-wrap:anywhere; color:#30435a; font-size:12px; font-weight:800; }
+.profile-match-main small { display:block; margin-top:4px; color:#8a97a8; font-size:10px; }
+.profile-match-score { grid-column:2; grid-row:1; padding:6px 9px; border-radius:8px; background:#edf2f7; color:#18385f; font-size:15px; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.profile-result-win .profile-match-score { background:#eaf8f1; color:#14784f; }.profile-result-loss .profile-match-score { background:#fff0f0; color:#b93838; }
+.profile-match-label { grid-column:1 / -1; color:#8290a1; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; }
+.profile-date-score { font-size:12px; }
+@media(max-width:650px) {
+ .profile-hero { padding:19px; border-radius:15px; }
+ .profile-hero h2 { font-size:24px; }
+ .profile-stat-grid { gap:6px; margin-top:18px; }
+ .profile-stat-grid div { padding:10px 8px; }
+ .profile-stat-grid strong { font-size:21px; }
+ .profile-stat-grid small { font-size:9px; }
+ .profile-two-col { grid-template-columns:1fr; gap:10px; }
+ .profile-two-col .profile-panel { margin-top:0; }
+ .profile-panel { padding:14px; }
+ .profile-team-chip { padding:8px 10px; }
+}
+@media(max-width:390px) { .profile-stat-grid strong { font-size:19px; } .profile-stat-grid div { padding:9px 6px; } }
