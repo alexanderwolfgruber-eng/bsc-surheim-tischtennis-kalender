@@ -2058,7 +2058,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=5";
+modernStyles.href = "/modern.css?v=6";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();

@@ -635,3 +635,75 @@
  .profile-team-chip { padding:8px 10px; }
 }
 @media(max-width:390px) { .profile-stat-grid strong { font-size:19px; } .profile-stat-grid div { padding:9px 6px; } }
+
+/* =========================================
+   BSC SURHEIM – KOMPAKTE TABELLENANSICHT
+   Smartphone-Hochformat: alle 8 Spalten sichtbar
+   ========================================= */
+@media screen and (max-width: 600px) {
+  #standings-page .standings-table-wrap {
+    overflow-x: hidden !important;
+    border-radius: 9px !important;
+  }
+
+  #standings-page table.standings-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+
+  #standings-page table.standings-table thead th {
+    padding: 8px 2px !important;
+    font-size: 8px !important;
+    letter-spacing: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #standings-page table.standings-table tbody td {
+    padding: 8px 2px !important;
+    font-size: 9px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* Spaltenbreiten summieren sich auf 100 Prozent. */
+  #standings-page table.standings-table th:nth-child(1),
+  #standings-page table.standings-table td:nth-child(1) { width: 7% !important; }
+  #standings-page table.standings-table th:nth-child(2),
+  #standings-page table.standings-table td:nth-child(2) { width: 29% !important; }
+  #standings-page table.standings-table th:nth-child(3),
+  #standings-page table.standings-table td:nth-child(3) { width: 7% !important; }
+  #standings-page table.standings-table th:nth-child(4),
+  #standings-page table.standings-table td:nth-child(4),
+  #standings-page table.standings-table th:nth-child(5),
+  #standings-page table.standings-table td:nth-child(5),
+  #standings-page table.standings-table th:nth-child(6),
+  #standings-page table.standings-table td:nth-child(6) { width: 6.5% !important; }
+  #standings-page table.standings-table th:nth-child(7),
+  #standings-page table.standings-table td:nth-child(7) { width: 19% !important; }
+  #standings-page table.standings-table th:nth-child(8),
+  #standings-page table.standings-table td:nth-child(8) { width: 19.5% !important; }
+
+  #standings-page table.standings-table td.club-name {
+    min-width: 0 !important;
+    max-width: 0 !important;
+    text-align: left !important;
+    font-size: 8.5px !important;
+    padding-left: 4px !important;
+  }
+
+  #standings-page table.standings-table td.rank,
+  #standings-page table.standings-table td.points {
+    font-size: 9px !important;
+  }
+}
+
+@media screen and (max-width: 370px) {
+  #standings-page table.standings-table thead th { font-size: 7px !important; padding: 7px 1px !important; }
+  #standings-page table.standings-table tbody td { font-size: 8px !important; padding: 7px 1px !important; }
+  #standings-page table.standings-table td.club-name { font-size: 7.5px !important; padding-left: 3px !important; }
+}
