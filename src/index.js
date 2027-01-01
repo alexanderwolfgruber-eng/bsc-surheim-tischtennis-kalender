@@ -552,6 +552,144 @@ async function getStandings(env, force = false) {
   return refreshStandings(env, previous);
 }
 
+
+
+/* =========================================
+   SPIELERBILANZEN – HERREN 1 + HERREN 2
+   MyTischtennis JSON-Loader + Aufstellung
+   ========================================= */
+
+const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v1";
+const PLAYER_BALANCES_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
+
+const PLAYER_BALANCE_FEEDS = [
+  {
+    id: "herren1", name: "Herren 1", rankPrefix: "1",
+    groupId: "523893", teamId: "3114154", teamName: "BSC_Surheim",
+    leagueSlug: "Erwachsene_Bezirksklasse_B_Gruppe_8_(Bayerischer_TTV_-_Oberbayern-Ost)",
+    sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_B_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/523893/mannschaft/3114154/BSC_Surheim/spielerbilanzen/gesamt"
+  },
+  {
+    id: "herren2", name: "Herren 2", rankPrefix: "2",
+    groupId: "524212", teamId: "3117444", teamName: "BSC_Surheim_II",
+    leagueSlug: "Erwachsene_Bezirksklasse_D_Gruppe_8_(Bayerischer_TTV_-_Oberbayern-Ost)",
+    sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt"
+  }
+];
+
+function normalizePlayerId(value) {
+  return String(value || "").toUpperCase().replace(/^NU/, "");
+}
+
+async function fetchMyttJson(url) {
+  const response = await fetch(url, {
+    headers: {
+      "accept": "application/json, text/plain, */*",
+      "user-agent": "Mozilla/5.0 (compatible; BSC-Surheim-Kalender/1.0)"
+    },
+    redirect: "follow",
+    signal: AbortSignal.timeout(20000)
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`MyTischtennis API HTTP ${response.status}`);
+  let payload;
+  try { payload = JSON.parse(text); }
+  catch { throw new Error("MyTischtennis lieferte keine gültigen JSON-Daten."); }
+  if (payload?.error) throw new Error(String(payload.error));
+  return payload;
+}
+
+async function fetchPlayerBalanceFeed(feed) {
+  const rosterUrl = new URL("https://www.mytischtennis.de/api/ttr/team/players");
+  rosterUrl.searchParams.set("teamId", feed.teamId);
+
+  const balanceUrl = new URL(
+    `https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/${encodeURIComponent(feed.leagueSlug)}/gruppe/${feed.groupId}/mannschaft/${feed.teamId}/${feed.teamName}/spielerbilanzen/gesamt`
+  );
+  balanceUrl.searchParams.set(
+    "_data",
+    "routes/click-tt+/$association+/$season+/$type+/($groupname).gruppe.$urlid_.mannschaft.$teamid.$teamname+/spielerbilanzen.$filter"
+  );
+
+  const [rosterPayload, balancePayload] = await Promise.all([
+    fetchMyttJson(rosterUrl),
+    fetchMyttJson(balanceUrl)
+  ]);
+  const roster = rosterPayload?.data || rosterPayload?.players || [];
+  const balanceRoot = balancePayload?.data || balancePayload;
+  const balances = balanceRoot?.player_balances || balanceRoot?.playerBalances || [];
+  if (!Array.isArray(roster) || !roster.length) throw new Error("Die Mannschaftsaufstellung ist leer.");
+  if (!Array.isArray(balances) || !balances.length) throw new Error("Die Gesamtbilanzen sind leer oder nicht verfügbar.");
+
+  const balanceById = new Map(balances.map(player => [
+    normalizePlayerId(player.player_id || player.internal_id), player
+  ]));
+
+  const players = roster.map(player => {
+    const balance = balanceById.get(normalizePlayerId(player.internal_id || player.player_id));
+    const appearances = balance?.meetings_count;
+    const wins = balance?.points_won;
+    const losses = balance?.points_lost;
+    const hasBalance = wins !== undefined && wins !== null && losses !== undefined && losses !== null;
+    const rank = Number(player.rank);
+    return {
+      rank: `${feed.rankPrefix}.${Number.isFinite(rank) && rank > 0 ? rank : "–"}`,
+      name: `${player.firstname || ""} ${player.lastname || ""}`.trim(),
+      appearances: appearances === undefined || appearances === null ? null : Number(appearances),
+      balance: hasBalance ? `${wins}:${losses}` : null
+    };
+  }).filter(player => player.name).sort((a, b) => {
+    const ar = Number(a.rank.split(".")[1]);
+    const br = Number(b.rank.split(".")[1]);
+    return ar - br;
+  });
+
+  if (!players.length) throw new Error("Es konnten keine Spieler zugeordnet werden.");
+  return {
+    name: feed.name,
+    players,
+    updatedAt: new Date().toISOString(),
+    stale: false,
+    error: null,
+    sourceUrl: feed.sourceUrl
+  };
+}
+
+async function refreshPlayerBalances(env, previous) {
+  const teams = { ...(previous?.teams || {}) };
+  await Promise.all(PLAYER_BALANCE_FEEDS.map(async feed => {
+    try {
+      teams[feed.id] = await fetchPlayerBalanceFeed(feed);
+    } catch (error) {
+      const old = teams[feed.id];
+      teams[feed.id] = {
+        name: feed.name,
+        players: old?.players || [],
+        updatedAt: old?.updatedAt || null,
+        stale: Boolean(old?.players?.length),
+        error: error.message,
+        sourceUrl: feed.sourceUrl
+      };
+    }
+  }));
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    attemptedAt: new Date().toISOString(),
+    teams
+  };
+  await env.CALENDAR_CACHE.put(PLAYER_BALANCES_CACHE_KEY, JSON.stringify(payload));
+  return payload;
+}
+
+async function getPlayerBalances(env, force = false) {
+  const raw = await env.CALENDAR_CACHE.get(PLAYER_BALANCES_CACHE_KEY);
+  const previous = raw ? JSON.parse(raw) : null;
+  if (!force && previous?.attemptedAt && Date.now() - Date.parse(previous.attemptedAt) < PLAYER_BALANCES_REFRESH_INTERVAL) {
+    return previous;
+  }
+  return refreshPlayerBalances(env, previous);
+}
+
 /* =========================================
    CLOUDFLARE WORKER
    ========================================= */
@@ -570,6 +708,11 @@ export default {
 
     if (url.pathname === "/api/standings") {
       const data = await getStandings(env, url.searchParams.get("refresh") === "1");
+      return json(data);
+    }
+
+    if (url.pathname === "/api/player-balances") {
+      const data = await getPlayerBalances(env, url.searchParams.get("refresh") === "1");
       return json(data);
     }
 
