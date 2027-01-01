@@ -819,6 +819,54 @@ async function getPlayerBalances(env, force = false) {
    CLOUDFLARE WORKER
    ========================================= */
 
+/* =========================================
+   EINZELTERMIN FÜR DEN HANDY-KALENDER
+   ========================================= */
+
+async function eventDownload(env, id) {
+  const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+  const event = raw && JSON.parse(raw).events.find(e => e.id === id);
+
+  if (!event) return new Response("Termin nicht gefunden", { status: 404 });
+
+  const text = value => String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/([;,])/g, "\\$1")
+    .replace(/\r?\n/g, "\\n");
+  const stamp = value =>
+    new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const day = value => value.replace(/-/g, "");
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//BSC Surheim Tischtennis//Kalender//DE",
+    "BEGIN:VEVENT",
+    `UID:${text(event.id)}@bsc-surheim-tt`,
+    `DTSTAMP:${stamp(Date.now())}`,
+    event.allDay
+      ? `DTSTART;VALUE=DATE:${day(event.start)}`
+      : `DTSTART:${stamp(event.start)}`,
+    event.end
+      ? (event.allDay
+          ? `DTEND;VALUE=DATE:${day(event.end)}`
+          : `DTEND:${stamp(event.end)}`)
+      : null,
+    `SUMMARY:${text(`🏓 ${event.source}: ${event.title}`)}`,
+    event.location ? `LOCATION:${text(event.location)}` : null,
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].filter(Boolean);
+
+  return new Response(lines.join("\r\n") + "\r\n", {
+    headers: {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": 'inline; filename="spiel.ics"',
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -839,6 +887,10 @@ export default {
     if (url.pathname === "/api/player-balances") {
       const data = await getPlayerBalances(env);
       return json(data);
+    }
+
+    if (url.pathname === "/api/ics") {
+      return eventDownload(env, url.searchParams.get("id"));
     }
 
     if (url.pathname === "/api/events") {
