@@ -305,50 +305,14 @@ function isWin(event) {
 }
 
 /* Ergebnis als Link zum Spielbericht */
-/* Kalender- und Teilen-Knopf zu einem Termin */
+/* Kalender-Knopf zu einem kommenden Termin */
 function eventActions(e) {
-  const done = isPast(e);
-  if (done && !e.result) return "";
-
-  const save = done
+  const save = isPast(e)
     ? ""
     : `<a class="event-action" href="/api/ics?id=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">📅 In Kalender</a>`;
 
-  return `${save}<button type="button" class="event-action" data-share="${escapeHTML(e.id)}">↗ Teilen</button>`;
+  return save;
 }
-
-async function shareEvent(id) {
-  const e = state.events.find(event => String(event.id) === id);
-  if (!e) return;
-
-  const when = e.allDay
-    ? eventDateLabel(e)
-    : `${fmtDate.format(getEventStart(e))}, ${getEventTimeLabel(e)}`;
-
-  const text = [
-    "🏓 BSC Surheim Tischtennis",
-    `${e.source || getFeedName(e.sourceId)}: ${e.title}`,
-    when,
-    e.result ? `Ergebnis: ${e.result}` : e.location,
-    location.origin
-  ].filter(Boolean).join("\n");
-
-  if (navigator.share) {
-    try {
-      await navigator.share({ text });
-      return;
-    } catch (error) {
-      if (error.name === "AbortError") return;
-    }
-  }
-
-  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-}
-
-document.addEventListener("click", event => {
-  const button = event.target.closest("[data-share]");
-  if (button) shareEvent(button.dataset.share);
-});
 
 function reportLink(event, html) {
   if (!/^https:\/\//.test(event.reportUrl || "")) return html;
@@ -736,8 +700,7 @@ function renderLastResults() {
                 <span class="result-homeaway">${homeAway}</span>
               </div>
               <div class="result-opponent">${escapeHTML(e.title)}</div>
-              <div class="event-card-actions">${eventActions(e)}</div>
-            </div>
+                          </div>
             <strong class="result-score">${reportLink(e, escapeHTML(e.result))}</strong>
           </article>
         `;
@@ -1710,7 +1673,6 @@ async function load() {
   state.loading = true;
 
   $("updated").textContent = "Kalenderdaten werden geladen …";
-  $("refresh").disabled = true;
 
   try {
     const response = await fetch("/api/events", {
@@ -1757,7 +1719,6 @@ async function load() {
 
   } finally {
     state.loading = false;
-    $("refresh").disabled = false;
   }
 }
 
@@ -2025,7 +1986,8 @@ function render() {
    AKTUALISIEREN
    ========================================= */
 
-$("refresh").addEventListener("click", load);
+/* Geöffnete Seite alle 2 Stunden neu laden */
+setInterval(load, 2 * 60 * 60 * 1000);
 
 /* =========================================
    INITIALISIERUNG
