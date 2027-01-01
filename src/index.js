@@ -27,7 +27,7 @@ const FEEDS = [
 const CLUB_ID = "416087";
 const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
-const VERSION = 6;
+const VERSION = 7;
 
 const REFRESH_INTERVAL = 6 * 60 * 60 * 1000 - 60000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
@@ -40,7 +40,7 @@ const ROUTE_ID =
 // Halbserien getrennt abfragen (Vorrunde wie im Test)
 const PERIODS = [
   ["2026-09-01", "2026-12-31"],
-  ["2027-01-01", "2027-04-30"]
+  ["2027-01-01", "2027-05-31"]
 ];
 
 const json = (data, status = 200) =>
@@ -156,6 +156,8 @@ function toEvent(meeting, feed) {
   if (Number.isNaN(start.getTime())) return null;
 
   const place = meeting.location || {};
+  // Jugend: Vorrunde bis Dezember, Rückrunde ab Januar
+  const round = !feed.youth ? null : start.getMonth() >= 7 ? "vr" : "rr";
   const done =
     meeting.state === "done" || meeting.is_meeting_complete === true;
   const hasScore =
@@ -165,10 +167,13 @@ function toEvent(meeting, feed) {
   return {
     id: `${feed.id}-${meeting.meeting_id || meeting.date}`,
     sourceId: feed.id,
-    source: feed.name,
+    source: round
+      ? `${feed.name} · ${round === "vr" ? "Vorrunde" : "Rückrunde"}`
+      : feed.name,
+    round,
     provider: feed.provider,
     color: feed.color,
-    title: `${meeting.team_home} vs ${meeting.team_away} (${meeting.league_short_name || ""})`,
+    title: `${meeting.team_home} vs ${meeting.team_away} (${meeting.league_short_name || ""}${round ? ` · ${round.toUpperCase().replace("VR", "Vorr.").replace("RR", "Rückr.")}` : ""})`,
     description: meeting.round_name || "",
     location: [
       place.label,
@@ -368,7 +373,7 @@ async function safeRefresh(env) {
    LIGATABELLEN – SEPARATER CACHE
    ========================================= */
 
-const STANDINGS_CACHE_KEY = "bsc-calendar-standings-v1";
+const STANDINGS_CACHE_KEY = "bsc-calendar-standings-v2";
 const STANDINGS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
 const STANDING_FEEDS = [
@@ -391,6 +396,14 @@ const STANDING_FEEDS = [
   {
     id: "jugend2", name: "Jugend 2", groupId: "524481",
     url: "https://www.mytischtennis.de/click-tt/ByTTV/JVR_26--27/jugend-punktspiele-vr/Jugend_19_Bezirksklasse_B_Gruppe_3_(Bayerischer_TTV_-_Oberbayern-Ost)_Vorrunde/gruppe/524481/tabelle/vr"
+  },
+  {
+    id: "jugend1-rr", name: "Jugend 1", groupId: "539272",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/JRR_26--27/jugend-punktspiele-rr/Jugend_19_Bezirksklasse_A_Gruppe_2_(Bayerischer_TTV_-_Oberbayern-Ost)_R%C3%BCckrunde/gruppe/539272/tabelle/rr"
+  },
+  {
+    id: "jugend2-rr", name: "Jugend 2", groupId: "539265",
+    url: "https://www.mytischtennis.de/click-tt/ByTTV/JRR_26--27/jugend-punktspiele-rr/Jugend_19_Bezirksklasse_B_Gruppe_3_(Bayerischer_TTV_-_Oberbayern-Ost)_R%C3%BCckrunde/gruppe/539265/tabelle/rr"
   }
 ];
 
@@ -485,6 +498,23 @@ function parseStandingTable(html) {
   return rows;
 }
 
+const TEAMS_URL =
+  "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/mannschaften";
+
+async function findStandingLinks() {
+  const response = await fetch(TEAMS_URL);
+  const html = await response.text();
+  if (!response.ok || html.includes("<title>Verifizierung")) return [];
+  return [...new Set(
+    html.match(/\/click-tt\/[^"]*\/gruppe\/\d+\/tabelle\/[a-z]+/g) || []
+  )];
+}
+
+function standingUrl(feed, links) {
+  const path = links.find(link => link.includes(`/gruppe/${feed.groupId}/`));
+  return path ? `https://www.mytischtennis.de${path}` : feed.url;
+}
+
 async function fetchStanding(feed) {
   const response = await fetch(feed.url, {
     headers: {
@@ -496,7 +526,7 @@ async function fetchStanding(feed) {
   });
 
   const html = await response.text();
-  if (!response.ok || html.length < 500 || /verify|captcha|robot/i.test(html.slice(0, 3000))) {
+  if (!response.ok || html.length < 500 || html.includes("<title>Verifizierung")) {
     throw new Error(`myTischtennis nicht erreichbar (HTTP ${response.status}, ${html.length} Zeichen)`);
   }
 
@@ -506,7 +536,11 @@ async function fetchStanding(feed) {
 async function refreshStandings(env, previous) {
   const teams = { ...(previous?.teams || {}) };
 
-  await Promise.all(STANDING_FEEDS.map(async feed => {
+  const links = await findStandingLinks().catch(() => []);
+
+  // Nacheinander, um myTischtennis zu schonen
+  for (const entry of STANDING_FEEDS) {
+    const feed = { ...entry, url: standingUrl(entry, links) };
     try {
       const rows = await fetchStanding(feed);
       teams[feed.id] = {
@@ -528,7 +562,7 @@ async function refreshStandings(env, previous) {
         sourceUrl: feed.url
       };
     }
-  }));
+  }
 
   const payload = {
     updatedAt: new Date().toISOString(),
@@ -559,7 +593,7 @@ async function getStandings(env, force = false) {
    MyTischtennis Vereins-Gesamtbilanz + Mannschaftsaufstellung
    ========================================= */
 
-const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v4";
+const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v5";
 const PLAYER_BALANCES_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
 const PLAYER_BALANCE_FEEDS = [
@@ -588,27 +622,16 @@ const PLAYER_BALANCE_FEEDS = [
     groupId: "524481", teamId: "3163485", teamName: "BSC_Surheim_II",
     sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Jugend_19_Bezirksklasse_B_Gruppe_3_%28Bayerischer_TTV_-_Oberbayern-Ost%29_Vorrunde/gruppe/524481/mannschaft/3163485/BSC_Surheim_II/spielerbilanzen/gesamt"
   }
-];
+].flatMap(feed => feed.id.startsWith("jugend")
+  ? [
+      { ...feed, filter: "vr", rankLabel: "Vorrunde 2026/27" },
+      { ...feed, filter: "rr", id: `${feed.id}-rr`, rankLabel: "Rückrunde 2026/27" }
+    ]
+  : [feed]);
 
-function normalizePlayerId(value) {
-  return String(value || "").toUpperCase().replace(/^NU/, "");
-}
-
-async function fetchTeamRoster(feed) {
-  const url = new URL("https://www.mytischtennis.de/api/ttr/team/players");
-  url.searchParams.set("teamId", feed.teamId);
-  const payload = await fetchMyttJson(url);
-  const roster = Array.isArray(payload?.data) ? payload.data : [];
-  return new Map(roster.map(player => [
-    normalizePlayerId(player?.internal_id),
-    player
-  ]).filter(([id]) => id));
-}
-
-function formatPlayerRank(feed, player, rosterPlayer) {
-  const rosterRank = rosterPlayer?.rank;
+function formatPlayerRank(feed, player) {
   const sourceRank = player?.player_rank;
-  const raw = String(rosterRank ?? sourceRank ?? "").trim();
+  const raw = String(sourceRank ?? "").trim();
   const match = raw.match(/^(\d+(?:\.\d+)?)(.*)$/);
   if (!match) return `${feed.rankPrefix}.–`;
   // Falls die Aufstellungs-API bereits eine vollständige Rangnummer liefert,
@@ -645,17 +668,15 @@ async function fetchPlayerBalanceFeed(feed) {
   const clubBalanceUrl = new URL(
     "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/bilanzen/gesamt"
   );
+  clubBalanceUrl.pathname = clubBalanceUrl.pathname.replace(
+    /gesamt$/, feed.filter || "gesamt"
+  );
   clubBalanceUrl.searchParams.set(
     "_data",
     "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/bilanzen.$filter"
   );
 
   const payload = await fetchMyttJson(clubBalanceUrl);
-  // Die Aufstellung liefert bei Jugendmannschaften teils präzisere Rangfolgen
-  // als player_rank in der Bilanz (dort können mehrere Spieler Rang 1 haben).
-  let rosterById = new Map();
-  try { rosterById = await fetchTeamRoster(feed); } catch { /* Bilanzwerte bleiben nutzbar */ }
-
   const clubTeams = Array.isArray(payload?.data?.teams)
     ? payload.data.teams
     : [];
@@ -688,8 +709,7 @@ async function fetchPlayerBalanceFeed(feed) {
   const players = singleStats
     .filter(player => String(player?.team_number) === String(feed.rankPrefix))
     .map(player => {
-      const rosterPlayer = rosterById.get(normalizePlayerId(player?.player_nu_person_id));
-      const rank = formatPlayerRank(feed, player, rosterPlayer);
+      const rank = formatPlayerRank(feed, player);
       const wins = player?.points_won;
       const losses = player?.points_lost;
       const appearances = player?.meeting_count;
@@ -725,7 +745,7 @@ async function fetchPlayerBalanceFeed(feed) {
 
 async function refreshPlayerBalances(env, previous) {
   const teams = { ...(previous?.teams || {}) };
-  await Promise.all(PLAYER_BALANCE_FEEDS.map(async feed => {
+  for (const feed of PLAYER_BALANCE_FEEDS) {
     try {
       teams[feed.id] = await fetchPlayerBalanceFeed(feed);
     } catch (error) {
@@ -739,7 +759,7 @@ async function refreshPlayerBalances(env, previous) {
         sourceUrl: feed.sourceUrl
       };
     }
-  }));
+  }
   const payload = {
     updatedAt: new Date().toISOString(),
     attemptedAt: new Date().toISOString(),
@@ -766,36 +786,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // TEST – nach der Prüfung wieder entfernen
-    if (url.pathname === "/api/test-html") {
-      const base =
-        "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim";
-      const pages = {
-        spielplan: `${base}/spielplan?date_start=2026-08-03&date_end=2027-05-31`,
-        bilanzen: `${base}/bilanzen/gesamt`,
-        mannschaften: `${base}/mannschaften`
-      };
-      const out = {};
-
-      for (const [name, target] of Object.entries(pages)) {
-        const r = await fetch(target);
-        const html = await r.text();
-        out[name] = {
-          status: r.status,
-          length: html.length,
-          pruefseite: html.includes("<title>Verifizierung"),
-          daten: html.includes("__remixContext"),
-          tabellen: (html.match(/<table/g) || []).length,
-          ligaLinks: [...new Set(
-            html.match(/[^"]*\/gruppe\/\d+\/tabelle[^"]*/g) || []
-          )].slice(0, 8)
-        };
-        if (out[name].pruefseite || r.status === 429) break;
-      }
-
-      return json(out);
-    }
-
     if (url.pathname === "/api/feeds") {
       return json(
         FEEDS.map(({ id, name, color, provider }) =>
@@ -805,12 +795,12 @@ export default {
     }
 
     if (url.pathname === "/api/standings") {
-      const data = await getStandings(env, url.searchParams.get("refresh") === "1");
+      const data = await getStandings(env);
       return json(data);
     }
 
     if (url.pathname === "/api/player-balances") {
-      const data = await getPlayerBalances(env, url.searchParams.get("refresh") === "1");
+      const data = await getPlayerBalances(env);
       return json(data);
     }
 
