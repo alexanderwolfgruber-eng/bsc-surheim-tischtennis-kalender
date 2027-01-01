@@ -1819,6 +1819,30 @@ function getProfileFeed(id) {
   };
 }
 
+// Spieler und Einzelbilanzen aus den offiziellen MyTischtennis-Gesamtbilanzen 2026/27.
+// Die Reihenfolge folgt dem gemeldeten Rang innerhalb der Mannschaft.
+const PROFILE_PLAYERS = {
+  herren1: {
+    source: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_B_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/523893/mannschaft/3114154/BSC_Surheim/spielerbilanzen/gesamt",
+    players: [
+      { rank: "1.1", name: "Alexander Wolfgruber", appearances: 2, balance: "3:1" },
+      { rank: "1.2", name: "Martin Leppertinger", appearances: 2, balance: "3:1" },
+      { rank: "1.3", name: "Wolfgang Tauderer", appearances: 2, balance: "0:4" },
+      { rank: "1.4", name: "Wolfgang Haigermoser", appearances: 2, balance: "1:3" }
+    ]
+  },
+  herren2: {
+    source: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt",
+    players: [
+      { rank: "2.1", name: "Christian Atzmüller", appearances: 2, balance: "3:1" },
+      { rank: "2.2", name: "Alois Silberer", appearances: 2, balance: "0:4" },
+      { rank: "2.3", name: "Horst Rüdiger", appearances: 1, balance: "2:0" },
+      { rank: "2.4", name: "Martina Setzer", appearances: 2, balance: "0:4" },
+      { rank: "2.5", name: "Holger Klein", appearances: 1, balance: "0:2" }
+    ]
+  }
+};
+
 function renderTeamProfiles() {
   const list = $("team-profile-list");
   const detail = $("team-profile-detail");
@@ -1852,6 +1876,20 @@ function renderTeamProfiles() {
   const standing = state.standings[id];
   const bscRow = standing?.rows?.find(row => row.isBSC);
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
+  const playerData = PROFILE_PLAYERS[id];
+  const playersMarkup = playerData ? `
+    <section class="profile-panel profile-players-panel">
+      <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>Rangfolge 2026/27</span></div>
+      <div class="profile-player-list">
+        ${playerData.players.map(player => `<div class="profile-player-row">
+          <span class="profile-player-rank">${escapeHTML(player.rank)}</span>
+          <span class="profile-player-name">${escapeHTML(player.name)}<small>${player.appearances} ${player.appearances === 1 ? "Einsatz" : "Einsätze"}</small></span>
+          <strong class="profile-player-balance">${escapeHTML(player.balance)}</strong>
+        </div>`).join("")}
+      </div>
+      <p class="profile-player-note">Einzelbilanz (Siege:Niederlagen), sortiert nach dem offiziellen Rang der Mannschaft.</p>
+      <a class="profile-player-source" href="${escapeHTML(playerData.source)}" target="_blank" rel="noopener noreferrer">Quelle: MyTischtennis – Gesamtbilanz ↗</a>
+    </section>` : "";
 
   const resultMarkup = (event) => {
     const type = outcome(event);
@@ -1889,6 +1927,7 @@ function renderTeamProfiles() {
         <div class="profile-record"><span><i class="record-dot loss"></i>Niederlagen</span><b>${stats.losses}</b></div>
       </section>
     </div>
+    ${playersMarkup}
     <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Letzte Ergebnisse</h3><span>Max. 5 Spiele</span></div>
       ${past.length ? `<div class="profile-match-list">${past.map(resultMarkup).join("")}</div>` : `<p class="profile-muted">Für diese Mannschaft liegen noch keine abgeschlossenen Ergebnisse vor.</p>`}
     </section>
