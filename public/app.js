@@ -546,18 +546,11 @@ function roundOf(event) {
   return getEventStart(event).getMonth() >= 7 ? "vr" : "rr";
 }
 
-/* Rückrunde, sobald es dort ein Ergebnis gibt */
-function currentRound(id) {
-  return state.events.some(
-    e => e.sourceId === id && e.result && roundOf(e) === "rr"
-  ) ? "rr" : "vr";
-}
-
 function inRound(event, id, round) {
-  return !isYouth(id) || roundOf(event) === round;
+  return !isYouth(id) || round === "all" || roundOf(event) === round;
 }
 
-function getTeamStats(feedId, round = currentRound(feedId)) {
+function getTeamStats(feedId, round = "all") {
   const stats = { wins: 0, draws: 0, losses: 0 };
 
   state.events.forEach(event => {
@@ -582,13 +575,11 @@ function getTeamStats(feedId, round = currentRound(feedId)) {
     ? (2 * stats.wins + stats.draws) / (2 * stats.games)
     : 0;
 
-  stats.label = !isYouth(feedId) ? "" : round === "vr" ? "Vorrunde: " : "Rückrunde: ";
-
   return stats;
 }
 
 function formatStats(stats) {
-  return `${stats.label}${stats.wins} S · ${stats.draws} U · ${stats.losses} N`;
+  return `${stats.wins} S · ${stats.draws} U · ${stats.losses} N`;
 }
 
 function outcome(event) {
@@ -601,10 +592,7 @@ function renderForm(feedId) {
   const names = { win: "Sieg", draw: "Unentschieden", loss: "Niederlage" };
 
   return getPastMyTischtennisEvents()
-    .filter(e =>
-      e.sourceId === feedId && e.result &&
-      inRound(e, feedId, currentRound(feedId))
-    )
+    .filter(e => e.sourceId === feedId && e.result)
     .slice(0, 5)
     .reverse()
     .map(e => {
@@ -1890,18 +1878,24 @@ function renderTeamProfiles() {
   const available = ids.filter(id => state.feeds.some(feed => feed.id === id) || state.events.some(event => event.sourceId === id));
   const teamIds = available.length ? available : ids;
 
-  list.innerHTML = teamIds.map(id => {
+  const entries = teamIds.flatMap(id => isYouth(id)
+    ? [[id, "vr", "Vorrunde"], [id, "rr", "Rückrunde"]]
+    : [[id, "all", ""]]);
+
+  list.innerHTML = entries.map(([id, round, label]) => {
     const feed = getProfileFeed(id);
-    const stats = getTeamStats(id);
-    return `<button class="profile-team-chip ${state.profileTeam === id ? "active" : ""}" data-profile-team="${escapeHTML(id)}">
+    const stats = getTeamStats(id, round);
+    const active = state.profileTeam === id && (round === "all" || state.profileRound === round);
+    return `<button class="profile-team-chip ${active ? "active" : ""}" data-profile-team="${escapeHTML(id)}" data-round="${round}">
       <span class="profile-team-dot" style="--team-color:${escapeHTML(feed.color || "#315b91")}"></span>
-      <span>${escapeHTML(feed.name)}</span>
+      <span>${escapeHTML(feed.name)}${label ? ` · ${label}` : ""}</span>
       <small>${stats.games} Spiele</small>
     </button>`;
   }).join("");
 
   list.querySelectorAll("[data-profile-team]").forEach(button => button.addEventListener("click", () => {
     state.profileTeam = button.dataset.profileTeam;
+    if (button.dataset.round !== "all") state.profileRound = button.dataset.round;
     renderTeamProfiles();
   }));
 
@@ -1911,13 +1905,9 @@ function renderTeamProfiles() {
   const dataKey = isYouth(id) && round === "rr" ? `${id}-rr` : id;
   const stats = getTeamStats(id, round);
   const all = state.events.filter(event => event.sourceId === id && isMyTischtennisEvent(event) && inRound(event, id, round));
-  const roundSwitch = isYouth(id)
-    ? `<div class="appointment-filter">${[["vr", "Vorrunde"], ["rr", "Rückrunde"]].map(([key, label]) => `<button type="button" class="appointment-filter-button ${round === key ? "active" : ""}" data-round="${key}">${label}</button>`).join("")}</div>`
-    : "";
   const past = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) < startOfToday() && event.result), true).slice(0, 5);
   const upcoming = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) >= startOfToday())).slice(0, 5);
   const standing = state.standings[dataKey];
-  const bscRow = standing?.rows?.find(row => row.isBSC);
   const standingsRows = Array.isArray(standing?.rows) ? standing.rows : [];
   const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
@@ -1938,20 +1928,29 @@ function renderTeamProfiles() {
     player.place = currentPlace;
     previousPerformance = performance;
   });
+  const singles = playerData?.players || [];
+  const doubles = playerData?.doubles || [];
+  const bilanzRow = (rank, name, balance) => `<div class="bilanz-row"><span>${escapeHTML(rank)}</span><span>${escapeHTML(name)}</span><strong>${escapeHTML(balance || "–")}</strong></div>`;
+  const bilanzMarkup = singles.length
+    ? `<h4 class="bilanz-title">Einzel</h4>
+       ${singles.map(p => bilanzRow(p.rank, p.name, p.balance)).join("")}
+       <h4 class="bilanz-title">Doppel</h4>
+       ${doubles.length ? doubles.map((d, i) => bilanzRow(`${i + 1}.`, d.names, d.balance)).join("") : `<p class="profile-muted">Keine Doppelbilanzen verfügbar.</p>`}`
+    : `<p class="profile-muted">${state.profilePlayersLoading ? "Bilanzen werden geladen …" : escapeHTML(playerData?.error || state.profilePlayersError || "Noch keine Bilanzen vorhanden.")}</p>`;
   const playersMarkup = hasPlayerSource ? `
     <section class="profile-panel profile-players-panel">
       <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>${escapeHTML(playerData?.rankLabel || "Rangfolge 2026/27")}</span></div>
       ${rankedPlayers.length ? `
         <div class="profile-player-columns"><span>Platz</span><span>Spieler</span><span>Einsätze</span><span>Gesamt</span></div>
         <div class="profile-player-list">
-          ${rankedPlayers.map(player => `<div class="profile-player-row${player.place <= 3 ? ` is-top-${player.place}` : ""}">
+          ${rankedPlayers.slice(0, 2).map(player => `<div class="profile-player-row${player.place <= 3 ? ` is-top-${player.place}` : ""}">
             <span class="profile-player-place">${player.place <= 3 ? ["🥇", "🥈", "🥉"][player.place - 1] : `${player.place}.`}</span>
             <span class="profile-player-name">${escapeHTML(player.name)}</span>
             <span class="profile-player-appearances">${player.appearances == null ? "–" : player.appearances}</span>
             <strong class="profile-player-balance">${player.balance == null ? "–" : escapeHTML(player.balance)}</strong>
           </div>`).join("")}
         </div>
-        <p class="profile-player-note">Sortiert nach Siegquote (Siege ÷ alle Einzel); bei Gleichstand entscheiden Einsätze und Bilanzdifferenz. Die ersten drei Plätze sind hervorgehoben. Die offizielle Rangnummer wird nicht angezeigt.</p>
+        <p class="profile-player-note">Die zwei besten Einzelspieler nach Siegquote; bei Gleichstand entscheiden Einsätze und Bilanzdifferenz.</p>
         <p class="profile-player-note">Automatisch aus der MyTischtennis-Gesamtbilanz geladen: ausschließlich „Einsätze“ und „Gesamt“.${playerData.stale ? " Die angezeigten Daten stammen aus dem letzten erfolgreichen Abruf." : ""}</p>
         ${playerData.updatedAt ? `<p class="profile-player-note">Letzter Abruf: ${escapeHTML(new Date(playerData.updatedAt).toLocaleString("de-DE"))}</p>` : ""}
       ` : `<p class="profile-muted">${state.profilePlayersLoading ? "Spielerbilanzen werden direkt bei MyTischtennis abgerufen …" : (playerData?.error || state.profilePlayersError || "Spielerbilanzen sind noch nicht verfügbar. Bitte später erneut versuchen.")}</p>`}
@@ -1971,9 +1970,9 @@ function renderTeamProfiles() {
     <span class="profile-match-score profile-date-score">${getEventStart(event) ? fmtTime.format(getEventStart(event)) : ""}</span>
   </article>`;
 
-  detail.innerHTML = `${roundSwitch}<section class="profile-hero">
+  detail.innerHTML = `<section class="profile-hero">
       <div class="profile-hero-top"><span class="profile-team-dot large" style="--team-color:${escapeHTML(feed.color || "#315b91")}"></span><span class="profile-season">SAISON 2026/27</span></div>
-      <h2>${escapeHTML(feed.name)}</h2>
+      <h2>${escapeHTML(feed.name)}${isYouth(id) ? ` · ${round === "vr" ? "Vorrunde" : "Rückrunde"}` : ""}</h2>
       <p>Spielbilanz und Begegnungen der Mannschaft</p>
       <div class="profile-stat-grid">
         <div><strong>${stats.games}</strong><small>Spiele</small></div>
@@ -1985,8 +1984,8 @@ function renderTeamProfiles() {
       <small class="profile-win-caption">${rate}% der Begegnungen gewonnen</small>
     </section>
     <div class="profile-two-col">
-      <section class="profile-panel"><div class="profile-panel-heading"><h3>Tabellenstand</h3><span>2026/27</span></div>
-        ${bscRow ? `<div class="profile-rank"><strong>${escapeHTML(bscRow.rank)}.</strong><div><b>${escapeHTML(bscRow.team || feed.name)}</b><small>${escapeHTML(bscRow.points || "–")} Punkte · ${escapeHTML(bscRow.played || stats.games)} Spiele</small></div></div>` : `<p class="profile-muted">Der Tabellenplatz ist aktuell nicht verfügbar. Die vollständige Tabelle steht rechts daneben.</p>`}
+      <section class="profile-panel"><div class="profile-panel-heading"><h3>Bilanzen</h3><span>${escapeHTML(playerData?.rankLabel || "2026/27")}</span></div>
+        ${bilanzMarkup}
       </section>
       <section class="profile-panel profile-full-standings-panel"><div class="profile-panel-heading"><h3>Ligatabelle</h3><span>${standing?.updatedAt ? `Stand ${escapeHTML(new Intl.DateTimeFormat("de-DE", { dateStyle: "short" }).format(new Date(standing.updatedAt)))}` : "2026/27"}</span></div>
         ${standingsTable}
@@ -2000,10 +1999,6 @@ function renderTeamProfiles() {
       ${upcoming.length ? `<div class="profile-match-list">${upcoming.map(upcomingMarkup).join("")}</div>` : `<p class="profile-muted">Aktuell sind keine kommenden Spiele eingetragen.</p>`}
     </section>`;
 
-  detail.querySelectorAll("[data-round]").forEach(button => button.addEventListener("click", () => {
-    state.profileRound = button.dataset.round;
-    renderTeamProfiles();
-  }));
 }
 
 /* =========================================
@@ -2079,7 +2074,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=12";
+modernStyles.href = "/modern.css?v=13";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();

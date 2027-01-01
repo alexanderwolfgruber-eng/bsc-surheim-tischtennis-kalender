@@ -955,3 +955,10 @@
   #team-profile-detail table.profile-standings-table th { padding: 6px 3px !important; font-size: 9px; }
   #team-profile-detail table.profile-standings-table td { padding: 6px 3px !important; }
 }
+
+/* Bilanzen Einzel und Doppel */
+.bilanz-title { margin: 10px 0 2px; font-size: 13px; color: #2d4a7a; }
+.bilanz-row {
+  display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid #e3eaf5; font-size: 12px;
+}
