@@ -305,6 +305,51 @@ function isWin(event) {
 }
 
 /* Ergebnis als Link zum Spielbericht */
+/* Kalender- und Teilen-Knopf zu einem Termin */
+function eventActions(e) {
+  const done = isPast(e);
+  if (done && !e.result) return "";
+
+  const save = done
+    ? ""
+    : `<a class="event-action" href="/api/ics?id=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">📅 In Kalender</a>`;
+
+  return `${save}<button type="button" class="event-action" data-share="${escapeHTML(e.id)}">↗ Teilen</button>`;
+}
+
+async function shareEvent(id) {
+  const e = state.events.find(event => String(event.id) === id);
+  if (!e) return;
+
+  const when = e.allDay
+    ? eventDateLabel(e)
+    : `${fmtDate.format(getEventStart(e))}, ${getEventTimeLabel(e)}`;
+
+  const text = [
+    "🏓 BSC Surheim Tischtennis",
+    `${e.source || getFeedName(e.sourceId)}: ${e.title}`,
+    when,
+    e.result ? `Ergebnis: ${e.result}` : e.location,
+    location.origin
+  ].filter(Boolean).join("\n");
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ text });
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
+
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-share]");
+  if (button) shareEvent(button.dataset.share);
+});
+
 function reportLink(event, html) {
   if (!/^https:\/\//.test(event.reportUrl || "")) return html;
 
@@ -651,7 +696,7 @@ function renderLastResults() {
     if (weekSection) {
       weekSection.after(section);
     } else {
-      $("team-overview").before(section);
+      $("overview-page").append(section);
     }
   }
 
@@ -691,6 +736,7 @@ function renderLastResults() {
                 <span class="result-homeaway">${homeAway}</span>
               </div>
               <div class="result-opponent">${escapeHTML(e.title)}</div>
+              <div class="event-card-actions">${eventActions(e)}</div>
             </div>
             <strong class="result-score">${reportLink(e, escapeHTML(e.result))}</strong>
           </article>
@@ -710,107 +756,9 @@ function getCountdown(date) {
   return `IN ${days} TAGEN`;
 }
 
-function renderBestTeam() {
-  let card = $("best-team");
-
-  if (!card) {
-    card = document.createElement("div");
-    card.id = "best-team";
-    card.className = "best-team";
-    $("team-overview").before(card);
-  }
-
-  const ranking = state.feeds
-    .filter(feed => getFeedGroup(feed))
-    .map(feed => ({ feed, stats: getTeamStats(feed.id) }))
-    .filter(entry => entry.stats.games > 0)
-    .sort((a, b) =>
-      b.stats.rate - a.stats.rate || b.stats.wins - a.stats.wins
-    );
-
-  card.hidden = !ranking.length;
-  if (!ranking.length) return;
-
-  const { feed, stats } = ranking[0];
-
-  card.innerHTML = `
-    <small>Beste Mannschaft</small>
-    <strong>${escapeHTML(feed.name)}</strong>
-    <small>${formatStats(stats)} · ${Math.round(stats.rate * 100)} % der Punkte</small>
-  `;
-}
-
 /* =========================================
    MANNSCHAFTSÜBERSICHT
    ========================================= */
-
-function renderTeamOverview() {
-  const container = $("team-overview");
-
-  if (!state.feeds.length) {
-    container.innerHTML = `
-      <div class="empty">
-        <strong>Keine Mannschaften verfügbar</strong>
-        <span>Die Kalenderdaten werden geladen.</span>
-      </div>
-    `;
-    return;
-  }
-
-  const teamFeeds = state.feeds.filter(feed =>
-    getFeedGroup(feed) === "men" ||
-    getFeedGroup(feed) === "youth"
-  );
-
-  container.innerHTML = teamFeeds.map(feed => {
-    const count = state.events.filter(e =>
-      e.sourceId === feed.id &&
-      isUpcoming(e) &&
-      isMyTischtennisEvent(e)
-    ).length;
-
-    return `
-      <button
-        class="team-overview-item"
-        data-team="${escapeHTML(feed.id)}"
-      >
-        <span
-          class="team-color"
-          style="--team:${escapeHTML(feed.color)}"
-        ></span>
-
-        <span class="team-name">
-          ${escapeHTML(feed.name)}
-          <small style="display:block;margin-top:3px;font-size:12px;opacity:.75;">
-            ${formatStats(getTeamStats(feed.id))}
-          </small>
-          <span class="form-line">${renderForm(feed.id)}</span>
-        </span>
-
-        <span class="team-count">
-          ${count} ${count === 1 ? "Spiel" : "Spiele"}
-        </span>
-
-        <span class="team-arrow">›</span>
-      </button>
-    `;
-  }).join("");
-
-  container.querySelectorAll("[data-team]").forEach(button => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.team;
-
-      state.selected.clear();
-      state.selected.add(id);
-      state.homeOnly = false;
-      state.appointmentFilter = "upcoming";
-
-      renderFilters();
-      renderAppointmentFilter();
-      setPage("appointments");
-    });
-  });
-}
 
 /* =========================================
    NÄCHSTES HEIMSPIEL
@@ -880,6 +828,10 @@ function renderNextHomeMatch() {
         </div>
 
         ${location}
+
+        <div class="event-card-actions">
+          ${eventActions(event)}
+        </div>
       </div>
     </article>
   `;
@@ -960,10 +912,6 @@ function renderOverview() {
 
   // Reihenfolge: Wochenübersicht → letzte Ergebnisse
   renderLastResults();
-
-  // Danach Mannschaftsübersicht und beste Mannschaft
-  renderTeamOverview();
-  renderBestTeam();
 }
 
 $("stat-upcoming").addEventListener("click", () => {
@@ -1251,11 +1199,10 @@ function renderEventCard(e) {
 
         ${location}
 
-        ${mapsLink ? `
-          <div class="event-card-actions">
-            ${mapsLink}
-          </div>
-        ` : ""}
+        <div class="event-card-actions">
+          ${mapsLink}
+          ${eventActions(e)}
+        </div>
       </div>
     </article>
   `;
@@ -1624,11 +1571,10 @@ function openEventDetails(event, trigger) {
 
       ${location}
 
-      ${mapsLink ? `
-        <div class="event-modal-actions">
-          ${mapsLink}
-        </div>
-      ` : ""}
+      <div class="event-modal-actions">
+        ${mapsLink}
+        ${eventActions(event)}
+      </div>
 
     </div>
   `;
@@ -1739,6 +1685,25 @@ $("week-all").addEventListener("click", () => {
    AKTUALISIEREN
    ========================================= */
 
+/* Stand der Spieldaten (ältester erfolgreicher Abruf der Mannschaften) */
+function showDataStand(data) {
+  const times = (data.feeds || [])
+    .filter(feed => feed.provider === "mytischtennis" && feed.lastSuccessAt)
+    .map(feed => new Date(feed.lastSuccessAt).getTime());
+  const time = times.length ? Math.min(...times) : Date.parse(data.updatedAt);
+
+  const label = Number.isNaN(time)
+    ? ""
+    : `Stand: ${new Intl.DateTimeFormat("de-DE", {
+        day: "2-digit", month: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+        timeZone: "Europe/Berlin"
+      }).format(time)} Uhr`;
+
+  $("data-stand").textContent = label;
+  $("updated").textContent = label || "Kalenderdaten aktualisiert";
+}
+
 async function load() {
   if (state.loading) return;
 
@@ -1782,12 +1747,7 @@ async function load() {
     renderAppointmentFilter();
     render();
 
-    $("updated").textContent = data.updatedAt
-      ? `Aktualisiert: ${new Intl.DateTimeFormat("de-DE", {
-          dateStyle: "short",
-          timeStyle: "short"
-        }).format(new Date(data.updatedAt))}`
-      : "Kalenderdaten aktualisiert";
+    showDataStand(data);
 
     renderErrorDetails();
 
@@ -2077,7 +2037,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=17";
+modernStyles.href = "/modern.css?v=18";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
