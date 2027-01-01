@@ -401,3 +401,12 @@ html[data-theme="dark"] #theme-toggle { background: rgba(255,255,255,.12); color
   .stat-lock-error { color: #dc2626; font-size: 13px; }
   .stat-lock-error[hidden] { display: none; }
 }
+
+.own-score {
+  display: inline-block; min-width: 18px; margin-left: 5px; padding: 1px 4px;
+  border-radius: 5px; color: #fff; font-size: 10px; font-weight: 800; text-align: center;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.own-score.win { background: #15803d; }
+.own-score.loss { background: #dc2626; }
+.own-score.draw { background: #64748b; }

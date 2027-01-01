@@ -312,6 +312,30 @@ function isWin(event) {
   return isHome(event) ? home > away : away > home;
 }
 
+/* Eigene Punkte gegen einen Tabellengegner (grün/rot/grau) */
+function opponentScores(feedId, round, team) {
+  const clean = name => String(name || "").toLowerCase().replace(/[\s_]+/g, " ").trim();
+  const labels = { win: "Sieg", draw: "Unentschieden", loss: "Niederlage" };
+
+  return state.events
+    .filter(e =>
+      e.sourceId === feedId &&
+      /^\d+:\d+$/.test(e.result || "") &&
+      !/Pok/i.test(e.title) &&
+      inRound(e, feedId, round)
+    )
+    .sort((a, b) => getEventStart(a) - getEventStart(b))
+    .map(e => {
+      const sides = e.title.replace(/\s\([^()]*\)$/, "").split(" vs ");
+      if (clean(sides[isHome(e) ? 1 : 0]) !== clean(team)) return "";
+
+      const own = e.result.split(":")[isHome(e) ? 0 : 1];
+      const type = outcome(e);
+      return `<span class="own-score ${type}" title="${labels[type]} ${e.result}">${own}</span>`;
+    })
+    .join("");
+}
+
 /* Ergebnis als Link zum Spielbericht */
 /* Kalender-Knopf zu einem kommenden Termin */
 function eventActions(e) {
@@ -2091,7 +2115,7 @@ function renderTeamProfiles() {
     : "";
   const standing = state.standings[dataKey];
   const standingsRows = Array.isArray(standing?.rows) ? standing.rows : [];
-  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
+  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}${row.isBSC ? "" : opponentScores(id, round, row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
   const playerData = state.profilePlayers[dataKey];
   const singles = playerData?.players || [];
