@@ -707,3 +707,137 @@
   #standings-page table.standings-table tbody td { font-size: 8px !important; padding: 7px 1px !important; }
   #standings-page table.standings-table td.club-name { font-size: 7.5px !important; padding-left: 3px !important; }
 }
+
+/* =========================================
+   BSC SURHEIM – SMARTPHONE-FEINSCHLIFF
+   Gilt für sämtliche Register und Ansichten
+   ========================================= */
+@media screen and (max-width: 600px) {
+  html, body {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  .shell, .calendar, .page,
+  #overview-page, #appointments-page, #calendar-page,
+  #standings-page, #teams-page {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .calendar { padding-left: 9px !important; padding-right: 9px !important; }
+  .page { padding-left: 0 !important; padding-right: 0 !important; }
+  .heading { margin-left: -9px !important; margin-right: -9px !important; padding-left: 12px !important; padding-right: 12px !important; }
+
+  /* Tabellen: Ergebnisse vollständig lesbar, Vereinsnamen dürfen kürzen. */
+  #standings-page .standings-table-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #standings-page table.standings-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    font-size: 10px !important;
+  }
+  #standings-page table.standings-table th,
+  #standings-page table.standings-table td {
+    box-sizing: border-box !important;
+    padding: 8px 2px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+  }
+  #standings-page table.standings-table th:nth-child(1),
+  #standings-page table.standings-table td:nth-child(1) { width: 7% !important; }
+  #standings-page table.standings-table th:nth-child(2),
+  #standings-page table.standings-table td:nth-child(2) { width: 25% !important; }
+  #standings-page table.standings-table th:nth-child(3),
+  #standings-page table.standings-table td:nth-child(3) { width: 7% !important; }
+  #standings-page table.standings-table th:nth-child(4),
+  #standings-page table.standings-table td:nth-child(4),
+  #standings-page table.standings-table th:nth-child(5),
+  #standings-page table.standings-table td:nth-child(5),
+  #standings-page table.standings-table th:nth-child(6),
+  #standings-page table.standings-table td:nth-child(6) { width: 6% !important; }
+  #standings-page table.standings-table th:nth-child(7),
+  #standings-page table.standings-table td:nth-child(7) { width: 26% !important; }
+  #standings-page table.standings-table th:nth-child(8),
+  #standings-page table.standings-table td:nth-child(8) { width: 17% !important; }
+  #standings-page table.standings-table th:nth-child(7),
+  #standings-page table.standings-table td:nth-child(7),
+  #standings-page table.standings-table th:nth-child(8),
+  #standings-page table.standings-table td:nth-child(8) {
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #standings-page table.standings-table td.club-name {
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding-left: 4px !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 8px !important;
+  }
+  #standings-page table.standings-table thead th { white-space: nowrap !important; font-size: 8px !important; }
+  #standings-page .standings-toolbar { gap: 7px !important; }
+  #standings-page .standings-select { min-width: 0 !important; max-width: 100% !important; }
+
+  /* Monatskalender: sieben gleich breite Tage, keine seitliche Überbreite. */
+  #calendar-page .monthbar,
+  #calendar-page .month-controls,
+  #calendar-page .legend,
+  #calendar-page .calendar-grid {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  #calendar-page .month-controls { display: flex !important; gap: 4px !important; }
+  #calendar-page .month-controls strong { flex: 1 1 auto !important; min-width: 0 !important; text-align: center !important; font-size: 14px !important; }
+  #calendar-page .calendar-grid { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 2px !important; }
+  #calendar-page .weekday { min-width: 0 !important; font-size: 8px !important; }
+  #calendar-page .day { min-width: 0 !important; min-height: 62px !important; padding: 3px 1px !important; overflow: hidden !important; }
+  #calendar-page .day-number { font-size: 9px !important; }
+  #calendar-page .event {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 2px 0 !important;
+    padding: 2px 1px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 7px !important;
+    line-height: 1.2 !important;
+  }
+  #calendar-page .more { font-size: 7px !important; line-height: 1.15 !important; }
+
+  /* Navigation und Karten in allen Registern. */
+  .bottom-nav { left: 0 !important; right: 0 !important; width: 100% !important; box-sizing: border-box !important; }
+  .bottom-nav .nav-item { flex: 1 1 0 !important; min-width: 0 !important; max-width: none !important; padding-left: 1px !important; padding-right: 1px !important; font-size: 9px !important; }
+  .nav-item span:last-child { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+  .overview-stats, .overview-events, .event-list, .team-overview,
+  .profile-stat-grid, .profile-match-list, .team-filters,
+  .standings-toolbar { min-width: 0 !important; max-width: 100% !important; }
+  .modern-event-card, .result-row, .team-overview-item,
+  .profile-match-card, .stat-card { min-width: 0 !important; }
+}
+
+@media screen and (max-width: 380px) {
+  #standings-page table.standings-table th,
+  #standings-page table.standings-table td { padding-left: 1px !important; padding-right: 1px !important; font-size: 8px !important; }
+  #standings-page table.standings-table td.club-name { font-size: 7px !important; }
+  #calendar-page .day { min-height: 56px !important; }
+  #calendar-page .event { font-size: 6.5px !important; }
+  .bottom-nav .nav-item { font-size: 8px !important; }
+}
