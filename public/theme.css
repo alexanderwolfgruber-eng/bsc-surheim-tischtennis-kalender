@@ -389,3 +389,15 @@ html[data-theme="dark"] #theme-toggle { background: rgba(255,255,255,.12); color
   #statistics-content .profile-panel { margin-bottom: 14px; }
   #statistics-content .bilanz-row strong { white-space: nowrap; }
 }
+
+@media screen {
+  .stat-lock { display: flex; flex-direction: column; gap: 10px; max-width: 320px; margin: 24px auto; text-align: center; }
+  .stat-lock h3, .stat-lock p { margin: 0; }
+  .stat-lock input {
+    padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px;
+    background: #fff; color: #172033; font: inherit; font-size: 18px; text-align: center;
+  }
+  html[data-theme="dark"] .stat-lock input { background: #0b1120; color: #e8edf6; border-color: #334155; }
+  .stat-lock-error { color: #dc2626; font-size: 13px; }
+  .stat-lock-error[hidden] { display: none; }
+}

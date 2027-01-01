@@ -1744,8 +1744,41 @@ function teamHighlights(ids) {
   return rows;
 }
 
+/* Einfache Sichtsperre (kein echter Schutz, der Code ist öffentlich) */
+const STAT_PASSWORD = "1989";
+let statUnlocked = readSetting("statUnlocked") === STAT_PASSWORD;
+
+function renderStatisticsLock(container) {
+  container.innerHTML = `
+    <form class="profile-panel stat-lock" id="stat-lock">
+      <h3>🔒 Statistik</h3>
+      <p class="profile-muted">Bitte Passwort eingeben.</p>
+      <input id="stat-password" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Passwort" required>
+      <button type="submit" class="appointment-filter-button active">Öffnen</button>
+      <p class="stat-lock-error" role="alert" hidden>Falsches Passwort.</p>
+    </form>`;
+}
+
+$("statistics-content").addEventListener("submit", event => {
+  event.preventDefault();
+  if ($("stat-password").value.trim() !== STAT_PASSWORD) {
+    event.target.querySelector(".stat-lock-error").hidden = false;
+    $("stat-password").value = "";
+    return;
+  }
+  statUnlocked = true;
+  writeSetting("statUnlocked", STAT_PASSWORD);
+  renderStatistics();
+});
+
 function renderStatistics() {
   const container = $("statistics-content");
+
+  if (!statUnlocked) {
+    // Laufende Eingabe nicht überschreiben
+    if (!$("stat-lock")) renderStatisticsLock(container);
+    return;
+  }
 
   if (!state.profilePlayersLoaded) {
     loadProfilePlayers();
