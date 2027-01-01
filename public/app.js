@@ -17,6 +17,7 @@ const state = {
   standingsLoading: false,
   profileTeam: "herren1",
   profileRound: "rr",
+  profileResults: 3,
   profilePlayers: {},
   profilePlayersLoading: false,
   profilePlayersLoaded: false,
@@ -1897,6 +1898,7 @@ function renderTeamProfiles() {
 
   list.querySelectorAll("[data-profile-team]").forEach(button => button.addEventListener("click", () => {
     state.profileTeam = button.dataset.profileTeam;
+    state.profileResults = 3;
     renderTeamProfiles();
   }));
 
@@ -1906,7 +1908,7 @@ function renderTeamProfiles() {
   const dataKey = isYouth(id) && round === "rr" ? `${id}-rr` : id;
   const stats = getTeamStats(id, round);
   const all = state.events.filter(event => event.sourceId === id && isMyTischtennisEvent(event) && inRound(event, id, round));
-  const past = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) < startOfToday() && event.result), true).slice(0, 3);
+  const past = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) < startOfToday() && event.result), true);
   const upcoming = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) >= startOfToday())).slice(0, 3);
   const roundSwitch = isYouth(id)
     ? `<div class="appointment-filter">${[["vr", "Vorrunde"], ["rr", "Rückrunde"]].map(([key, label]) => `<button type="button" class="appointment-filter-button ${round === key ? "active" : ""}" data-round="${key}">${label}</button>`).join("")}</div>`
@@ -1916,37 +1918,14 @@ function renderTeamProfiles() {
   const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
   const playerData = state.profilePlayers[dataKey];
-  const rankedPlayers = (playerData?.players || []).map(player => {
-    const match = String(player.balance || "").match(/^(\d+)\s*:\s*(\d+)$/);
-    const wins = match ? Number(match[1]) : -1;
-    const losses = match ? Number(match[2]) : -1;
-    const total = wins >= 0 ? wins + losses : 0;
-    return { ...player, wins, losses, total, rate: total ? wins / total : -1, difference: wins - losses };
-  }).sort((a, b) => b.rate - a.rate || (b.appearances || 0) - (a.appearances || 0) || b.difference - a.difference || a.name.localeCompare(b.name, "de"));
-  let previousPerformance = null;
-  let currentPlace = 0;
-  rankedPlayers.forEach((player, index) => {
-    const performance = `${player.rate}|${player.appearances}|${player.difference}`;
-    if (performance !== previousPerformance) currentPlace = index + 1;
-    player.place = currentPlace;
-    previousPerformance = performance;
-  });
   const singles = playerData?.players || [];
   const doubles = playerData?.doubles || [];
-  const topPlayers = rankedPlayers.filter(p => p.wins > 0).slice(0, 2).map(p => p.name);
-  const score = balance => {
-    const [won, lost] = String(balance || "0:0").split(":").map(Number);
-    return { won, rate: won + lost ? won / (won + lost) : 0 };
-  };
-  const bestDouble = doubles
-    .filter(d => score(d.balance).won > 0)
-    .sort((a, b) => score(b.balance).rate - score(a.balance).rate || score(b.balance).won - score(a.balance).won)[0];
-  const bilanzRow = (rank, name, balance, best) => `<div class="bilanz-row${best ? " is-best" : ""}"><span>${escapeHTML(rank)}</span><span>${best ? "⭐ " : ""}${escapeHTML(name)}</span><strong>${escapeHTML(balance || "–")}</strong></div>`;
+  const bilanzRow = (rank, name, balance) => `<div class="bilanz-row"><span>${escapeHTML(rank)}</span><span>${escapeHTML(name)}</span><strong>${escapeHTML(balance || "–")}</strong></div>`;
   const bilanzMarkup = singles.length
     ? `<h4 class="bilanz-title">Einzel</h4>
-       ${singles.map(p => bilanzRow(p.rank, p.name, p.balance, topPlayers.includes(p.name))).join("")}
+       ${singles.map(p => bilanzRow(p.rank, p.name, p.balance)).join("")}
        <h4 class="bilanz-title">Doppel</h4>
-       ${doubles.length ? doubles.map((d, i) => bilanzRow(`${i + 1}.`, d.names, d.balance, d === bestDouble)).join("") : `<p class="profile-muted">Keine Doppelbilanzen verfügbar.</p>`}`
+       ${doubles.length ? doubles.map((d, i) => bilanzRow(`${i + 1}.`, d.names, d.balance)).join("") : `<p class="profile-muted">Keine Doppelbilanzen verfügbar.</p>`}`
     : `<p class="profile-muted">${state.profilePlayersLoading ? "Bilanzen werden geladen …" : escapeHTML(playerData?.error || state.profilePlayersError || "Noch keine Bilanzen vorhanden.")}</p>`;
   const resultMarkup = (event) => {
     const type = outcome(event);
@@ -1977,22 +1956,27 @@ function renderTeamProfiles() {
     <div class="profile-two-col">
       <section class="profile-panel"><div class="profile-panel-heading"><h3>Bilanzen</h3></div>
         ${bilanzMarkup}
-        ${singles.length ? `<p class="profile-muted bilanz-legend">⭐ = die zwei besten Einzelspieler und das beste Doppel nach Siegquote (nur mit mindestens einem Sieg).</p>` : ""}
       </section>
       <section class="profile-panel profile-full-standings-panel"><div class="profile-panel-heading"><h3>Ligatabelle</h3><span>${standing?.updatedAt ? `Stand ${escapeHTML(new Intl.DateTimeFormat("de-DE", { dateStyle: "short" }).format(new Date(standing.updatedAt)))}` : "2026/27"}</span></div>
         ${standingsTable}
       </section>
     </div>
-    <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Letzte Ergebnisse</h3><span>Max. 3 Spiele</span></div>
-      ${past.length ? `<div class="profile-match-list">${past.map(resultMarkup).join("")}</div>` : `<p class="profile-muted">Für diese Mannschaft liegen noch keine abgeschlossenen Ergebnisse vor.</p>`}
+    <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Letzte Ergebnisse</h3></div>
+      ${past.length ? `<div class="profile-match-list">${past.slice(0, state.profileResults).map(resultMarkup).join("")}</div>${past.length > state.profileResults ? `<button type="button" class="more-results" data-more-results>Weitere Ergebnisse ▾</button>` : ""}` : `<p class="profile-muted">Für diese Mannschaft liegen noch keine abgeschlossenen Ergebnisse vor.</p>`}
     </section>
     <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Kommende Spiele</h3><span>Max. 3 Spiele</span></div>
       ${upcoming.length ? `<div class="profile-match-list">${upcoming.map(upcomingMarkup).join("")}</div>` : `<p class="profile-muted">Aktuell sind keine kommenden Spiele eingetragen.</p>`}
     </section>`;
 
 
+  detail.querySelector("[data-more-results]")?.addEventListener("click", () => {
+    state.profileResults += 3;
+    renderTeamProfiles();
+  });
+
   detail.querySelectorAll("[data-round]").forEach(button => button.addEventListener("click", () => {
     state.profileRound = button.dataset.round;
+    state.profileResults = 3;
     renderTeamProfiles();
   }));
 }
@@ -2070,7 +2054,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=15";
+modernStyles.href = "/modern.css?v=16";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
