@@ -29,8 +29,9 @@ const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
 const VERSION = 8;
 
-const REFRESH_INTERVAL = 6 * 60 * 60 * 1000 - 60000;
+const REFRESH_INTERVAL = 2 * 60 * 60 * 1000 - 60000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
+const VERIFY_DELAY = 12 * 60 * 60 * 1000;
 const LOCK_DURATION = 120;
 
 const SCHEDULE_URL =
@@ -211,6 +212,14 @@ async function loadPeriod([from, to]) {
     data = JSON.parse(text);
   } catch {
     const target = response.headers.get("x-remix-redirect");
+    // Verifizierungsseite: nicht weiter anfragen, sondern pausieren
+    if (target?.startsWith("/verify")) {
+      const blocked = new Error(
+        "myTischtennis verlangt eine Verifizierung. Neuer Versuch in 12 Stunden."
+      );
+      blocked.retryAfter = Date.now() + VERIFY_DELAY;
+      throw blocked;
+    }
     throw new Error(
       `Spielplan nicht lesbar (HTTP ${response.status}, ${text.length} Zeichen` +
       (target ? `, Weiterleitung: ${target}` : "") + ")"
@@ -229,13 +238,13 @@ async function loadPeriod([from, to]) {
   );
 }
 
-async function loadSchedule() {
+async function loadSchedule(periods) {
   const events = [];
   const loaded = [];
   let error = null;
   let retryAfter = 0;
 
-  for (const period of PERIODS) {
+  for (const period of periods) {
     try {
       events.push(...await loadPeriod(period));
       loaded.push(period);
@@ -275,9 +284,20 @@ async function refreshCalendar(env, previous) {
   let retryAfter = previous?.retryAfter || 0;
 
   if (retryAfter > Date.now()) {
-    schedule.error = "Wartezeit nach HTTP 429.";
+    schedule.error = "Pause, weil myTischtennis Anfragen bremst.";
   } else {
-    schedule = await loadSchedule();
+    // Abgeschlossene Halbserie nach 14 Tagen nicht mehr neu abrufen
+    const limit = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
+      .toISOString().slice(0, 10);
+    const periods = PERIODS.filter(([from, to]) =>
+      to >= limit ||
+      previous?.version !== VERSION ||
+      !previous.events.some(e =>
+        e.provider === "mytischtennis" &&
+        e.start.slice(0, 10) >= from && e.start.slice(0, 10) <= to
+      )
+    );
+    schedule = await loadSchedule(periods);
     retryAfter = schedule.retryAfter;
   }
 
@@ -574,6 +594,12 @@ async function refreshStandings(env, previous) {
   return payload;
 }
 
+// Gilt für alle Abrufe bei myTischtennis
+async function isPaused(env) {
+  const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
+  return Boolean(raw) && JSON.parse(raw).retryAfter > Date.now();
+}
+
 async function getStandings(env, force = false) {
   const raw = await env.CALENDAR_CACHE.get(STANDINGS_CACHE_KEY);
   const previous = raw ? JSON.parse(raw) : null;
@@ -583,6 +609,8 @@ async function getStandings(env, force = false) {
     previous?.attemptedAt &&
     Date.now() - Date.parse(previous.attemptedAt) < STANDINGS_REFRESH_INTERVAL
   ) return previous;
+
+  if (await isPaused(env)) return previous || { updatedAt: null, teams: {} };
 
   return refreshStandings(env, previous);
 }
@@ -696,7 +724,7 @@ function parseDoubles(teamSheet) {
   };
 }
 
-async function fetchPlayerBalanceFeed(feed) {
+async function fetchPlayerBalanceFeed(feed, requests) {
   // Die Vereins-Gesamtbilanz enthält die bestätigten Werte direkt unter
   // data.teams[].team_balancesheet[].single_player_statistics.
   // Anders als zunächst angenommen gibt es hier kein team_balances-Feld.
@@ -711,7 +739,10 @@ async function fetchPlayerBalanceFeed(feed) {
     "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/bilanzen.$filter"
   );
 
-  const payload = await fetchMyttJson(clubBalanceUrl);
+  // Gleiche Seite pro Durchlauf nur einmal abrufen
+  const key = clubBalanceUrl.toString();
+  if (!requests.has(key)) requests.set(key, fetchMyttJson(clubBalanceUrl));
+  const payload = await requests.get(key);
   const clubTeams = Array.isArray(payload?.data?.teams)
     ? payload.data.teams
     : [];
@@ -781,9 +812,10 @@ async function fetchPlayerBalanceFeed(feed) {
 
 async function refreshPlayerBalances(env, previous) {
   const teams = { ...(previous?.teams || {}) };
+  const requests = new Map();
   for (const feed of PLAYER_BALANCE_FEEDS) {
     try {
-      teams[feed.id] = await fetchPlayerBalanceFeed(feed);
+      teams[feed.id] = await fetchPlayerBalanceFeed(feed, requests);
     } catch (error) {
       const old = teams[feed.id];
       teams[feed.id] = {
@@ -812,6 +844,7 @@ async function getPlayerBalances(env, force = false) {
   if (!force && previous?.attemptedAt && Date.now() - Date.parse(previous.attemptedAt) < PLAYER_BALANCES_REFRESH_INTERVAL) {
     return previous;
   }
+  if (await isPaused(env)) return previous || { updatedAt: null, teams: {} };
   return refreshPlayerBalances(env, previous);
 }
 
