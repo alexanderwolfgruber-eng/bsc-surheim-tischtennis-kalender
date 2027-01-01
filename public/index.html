@@ -10,7 +10,7 @@
   <title>BSC Surheim – Tischtennis</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/modern.css?v=18">
-  <link rel="stylesheet" href="/theme.css?v=1">
+  <link rel="stylesheet" href="/theme.css?v=2">
   <script>
     (function () {
       var saved;
@@ -144,6 +144,11 @@
         <div id="team-profile-detail" class="team-profile-detail"></div>
       </section>
 
+      <!-- STATISTIK -->
+      <section id="statistics-page" class="page" hidden>
+        <div id="statistics-content"></div>
+      </section>
+
       <!-- STATUS UND AKTUALISIERUNG -->
       <footer class="footer">
         <span id="updated">Daten werden geladen …</span>
@@ -170,9 +175,12 @@
     <button class="nav-item" data-page="teams">
       <span class="nav-icon">♟</span><span>Teams</span>
     </button>
+    <button class="nav-item" data-page="statistics">
+      <span class="nav-icon">★</span><span>Statistik</span>
+    </button>
   </nav>
 
-  <script src="/app.js?v=33"></script>
+  <script src="/app.js?v=34"></script>
 
   <!-- AUTOMATISCHE HÖHENÜBERMITTLUNG -->
   <script>

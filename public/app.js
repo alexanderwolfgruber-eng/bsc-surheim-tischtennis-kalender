@@ -547,6 +547,7 @@ function setPage(page) {
   $("appointments-page").hidden = page !== "appointments";
   $("calendar-page").hidden = page !== "calendar";
   $("teams-page").hidden = page !== "teams";
+  $("statistics-page").hidden = page !== "statistics";
 
   document.querySelectorAll(".nav-item").forEach(button => {
     button.classList.toggle(
@@ -559,13 +560,16 @@ function setPage(page) {
     overview: "Überblick",
     appointments: "Kalender",
     calendar: "Kalender",
-    teams: "Mannschaften"
+    teams: "Mannschaften",
+    statistics: "Statistik"
   };
 
   $("page-title").textContent = titles[page];
 
   updateViewToggle();
   render();
+
+  if (page === "statistics") renderStatistics();
 
   if (page === "teams") {
     if (!Object.keys(state.standings).length) loadStandings();
@@ -1653,6 +1657,140 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* =========================================
+   STATISTIK
+   ========================================= */
+
+const STAT_GROUPS = {
+  herren: { label: "Erwachsene", ids: ["herren1", "herren2", "herren3"], minSingle: 4, minDouble: 2 },
+  jugend: { label: "Jugend", ids: ["jugend1", "jugend2"], minSingle: 4, minDouble: 2 }
+};
+let statGroup = "herren";
+
+/* Bilanzen je Name addieren (Jugend: Vor- und Rückrunde zusammen) */
+function sumBalances(entries) {
+  const map = new Map();
+
+  entries.forEach(entry => {
+    const match = String(entry.balance || "").match(/^(\d+):(\d+)$/);
+    if (!match || !entry.name) return;
+
+    const item = map.get(entry.name) || { name: entry.name, wins: 0, losses: 0 };
+    item.wins += Number(match[1]);
+    item.losses += Number(match[2]);
+    map.set(entry.name, item);
+  });
+
+  return [...map.values()]
+    .map(item => ({ ...item, games: item.wins + item.losses }))
+    .filter(item => item.games);
+}
+
+/* Beste zuerst: Siegquote, dann Anzahl Siege */
+function rankByQuote(list, minGames) {
+  const enough = list.filter(item => item.games >= minGames);
+  return (enough.length ? enough : list)
+    .filter(item => item.wins)
+    .sort((a, b) => b.wins / b.games - a.wins / a.games || b.wins - a.wins)
+    .slice(0, 3);
+}
+
+function statPanel(title, hint, rows) {
+  return `<section class="profile-panel">
+    <div class="profile-panel-heading"><h3>${title}</h3><span>${hint}</span></div>
+    ${rows.length
+      ? rows.map(([rank, name, value]) => `<div class="bilanz-row"><span>${rank}</span><span>${escapeHTML(name)}</span><strong>${escapeHTML(value)}</strong></div>`).join("")
+      : `<p class="profile-muted">Noch keine Daten vorhanden.</p>`}
+  </section>`;
+}
+
+function teamHighlights(ids) {
+  const games = state.events
+    .filter(e => ids.includes(e.sourceId) && /^\d+:\d+$/.test(e.result || "") && !/Pok/i.test(e.title))
+    .sort((a, b) => getEventStart(a) - getEventStart(b));
+
+  if (!games.length) return [];
+
+  const name = e => getFeedName(e.sourceId);
+  const quote = list => list.length
+    ? `${Math.round(list.filter(e => outcome(e) === "win").length / list.length * 100)} % von ${list.length}`
+    : "–";
+  const margin = e => {
+    const [home, away] = e.result.split(":").map(Number);
+    return Math.abs(home - away);
+  };
+
+  const rows = [
+    ["🏠", "Siege daheim", quote(games.filter(e => isHome(e)))],
+    ["🚌", "Siege auswärts", quote(games.filter(e => !isHome(e)))]
+  ];
+
+  const biggest = games.filter(e => outcome(e) === "win").sort((a, b) => margin(b) - margin(a))[0];
+  if (biggest) rows.push(["💥", `Höchster Sieg (${name(biggest)})`, biggest.result]);
+
+  const streaks = ids.map(id => {
+    let run = 0;
+    let best = 0;
+    games.filter(e => e.sourceId === id).forEach(e => {
+      run = outcome(e) === "win" ? run + 1 : 0;
+      best = Math.max(best, run);
+    });
+    return { id, best };
+  }).sort((a, b) => b.best - a.best)[0];
+
+  if (streaks.best > 1) {
+    rows.push(["🔥", `Längste Siegesserie (${getFeedName(streaks.id)})`, `${streaks.best} Spiele`]);
+  }
+
+  return rows;
+}
+
+function renderStatistics() {
+  const container = $("statistics-content");
+
+  if (!state.profilePlayersLoaded) {
+    loadProfilePlayers();
+    container.innerHTML = `<p class="profile-muted">Statistik wird geladen …</p>`;
+    return;
+  }
+
+  const group = STAT_GROUPS[statGroup];
+  const sheets = group.ids
+    .flatMap(id => [state.profilePlayers[id], state.profilePlayers[`${id}-rr`]])
+    .filter(Boolean);
+
+  const singles = sumBalances(sheets.flatMap(sheet => sheet.allPlayers || sheet.players || []));
+  const doubles = sumBalances(sheets.flatMap(sheet => (sheet.doubles || []).map(double => ({
+    name: double.names.split(" / ").sort().join(" / "),
+    balance: double.balance
+  }))));
+
+  const medals = ["🥇", "🥈", "🥉"];
+  const ranked = list => list.map((item, i) => [
+    medals[i],
+    item.name,
+    `${item.wins}:${item.losses} · ${Math.round(item.wins / item.games * 100)} %`
+  ]);
+
+  container.innerHTML =
+    `<div class="appointment-filter">${Object.entries(STAT_GROUPS).map(([key, value]) =>
+      `<button type="button" class="appointment-filter-button ${key === statGroup ? "active" : ""}" data-stat-group="${key}">${value.label}</button>`).join("")}</div>` +
+    statPanel("Beste Einzelspieler", `ab ${group.minSingle} Spielen`, ranked(rankByQuote(singles, group.minSingle))) +
+    statPanel("Beste Doppel", `ab ${group.minDouble} Spielen`, ranked(rankByQuote(doubles, group.minDouble))) +
+    statPanel("Dauerbrenner", "meiste Einzel", [...singles]
+      .sort((a, b) => b.games - a.games)
+      .slice(0, 3)
+      .map((item, i) => [medals[i], item.name, `${item.games} Einzel`])) +
+    statPanel("Mannschaften", "Saison 2026/27", teamHighlights(group.ids));
+}
+
+$("statistics-content").addEventListener("click", event => {
+  const button = event.target.closest("[data-stat-group]");
+  if (!button) return;
+  statGroup = button.dataset.statGroup;
+  renderStatistics();
+});
+
+/* =========================================
    MONATSNAVIGATION
    ========================================= */
 
@@ -1876,6 +2014,7 @@ async function loadProfilePlayers(force = false) {
   } finally {
     state.profilePlayersLoading = false;
     if (state.page === "teams") renderTeamProfiles();
+    if (state.page === "statistics") renderStatistics();
   }
 }
 

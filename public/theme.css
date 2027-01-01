@@ -384,3 +384,8 @@ html[data-theme="dark"] .stat-card, html[data-theme="dark"] .week-event, html[da
 html[data-theme="dark"] .modern-event-card, html[data-theme="dark"] .empty, html[data-theme="dark"] .profile-panel { box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 html[data-theme="dark"] #theme-toggle { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); }
 }
+
+@media screen {
+  #statistics-content .profile-panel { margin-bottom: 14px; }
+  #statistics-content .bilanz-row strong { white-space: nowrap; }
+}
