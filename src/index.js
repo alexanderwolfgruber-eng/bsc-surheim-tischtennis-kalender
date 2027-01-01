@@ -802,6 +802,12 @@ async function fetchPlayerBalanceFeed(feed, requests) {
     name: feed.name,
     rankLabel: feed.rankLabel,
     players,
+    // Für die Statistik: alle Einsätze, auch von Ersatzspielern
+    allPlayers: singleStats.map(player => ({
+      name: `${player?.player_firstname || ""} ${player?.player_lastname || ""}`.trim(),
+      appearances: Number(player?.meeting_count) || 0,
+      balance: `${Number(player?.points_won) || 0}:${Number(player?.points_lost) || 0}`
+    })).filter(player => player.name),
     ...parseDoubles(teamSheet),
     updatedAt: new Date().toISOString(),
     stale: false,
