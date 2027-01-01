@@ -303,6 +303,13 @@ function isWin(event) {
   return isHome(event) ? home > away : away > home;
 }
 
+/* Ergebnis als Link zum Spielbericht */
+function reportLink(event, html) {
+  if (!/^https:\/\//.test(event.reportUrl || "")) return html;
+
+  return `<a class="report-link" href="${escapeHTML(event.reportUrl)}" target="_blank" rel="noopener noreferrer" title="Spielbericht öffnen">${html} ↗</a>`;
+}
+
 function renderMatchResult(event) {
   if (
     !isMyTischtennisEvent(event) ||
@@ -330,7 +337,7 @@ function renderMatchResult(event) {
     >
       <span>${isWin(event) ? "🏆 SIEG" : "ERGEBNIS"}</span>
       <span style="font-size:17px;">
-        ${escapeHTML(event.result)}
+        ${reportLink(event, escapeHTML(event.result))}
       </span>
     </div>
   `;
@@ -661,7 +668,7 @@ function renderLastResults() {
               </div>
               <div class="result-opponent">${escapeHTML(e.title)}</div>
             </div>
-            <strong class="result-score">${escapeHTML(e.result)}</strong>
+            <strong class="result-score">${reportLink(e, escapeHTML(e.result))}</strong>
           </article>
         `;
       }).join("")}
@@ -1554,7 +1561,7 @@ function openEventDetails(event, trigger) {
           <div>
             <span class="event-modal-label">Endergebnis</span>
             <strong style="font-size:22px;color:#166534;">
-              ${escapeHTML(event.result)}
+              ${reportLink(event, escapeHTML(event.result))}
             </strong>
           </div>
         </div>
@@ -1878,24 +1885,18 @@ function renderTeamProfiles() {
   const available = ids.filter(id => state.feeds.some(feed => feed.id === id) || state.events.some(event => event.sourceId === id));
   const teamIds = available.length ? available : ids;
 
-  const entries = teamIds.flatMap(id => isYouth(id)
-    ? [[id, "vr", "Vorrunde"], [id, "rr", "Rückrunde"]]
-    : [[id, "all", ""]]);
-
-  list.innerHTML = entries.map(([id, round, label]) => {
+  list.innerHTML = teamIds.map(id => {
     const feed = getProfileFeed(id);
-    const stats = getTeamStats(id, round);
-    const active = state.profileTeam === id && (round === "all" || state.profileRound === round);
-    return `<button class="profile-team-chip ${active ? "active" : ""}" data-profile-team="${escapeHTML(id)}" data-round="${round}">
+    const stats = getTeamStats(id);
+    return `<button class="profile-team-chip ${state.profileTeam === id ? "active" : ""}" data-profile-team="${escapeHTML(id)}">
       <span class="profile-team-dot" style="--team-color:${escapeHTML(feed.color || "#315b91")}"></span>
-      <span>${escapeHTML(feed.name)}${label ? ` · ${label}` : ""}</span>
+      <span>${escapeHTML(feed.name)}</span>
       <small>${stats.games} Spiele</small>
     </button>`;
   }).join("");
 
   list.querySelectorAll("[data-profile-team]").forEach(button => button.addEventListener("click", () => {
     state.profileTeam = button.dataset.profileTeam;
-    if (button.dataset.round !== "all") state.profileRound = button.dataset.round;
     renderTeamProfiles();
   }));
 
@@ -1905,8 +1906,11 @@ function renderTeamProfiles() {
   const dataKey = isYouth(id) && round === "rr" ? `${id}-rr` : id;
   const stats = getTeamStats(id, round);
   const all = state.events.filter(event => event.sourceId === id && isMyTischtennisEvent(event) && inRound(event, id, round));
-  const past = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) < startOfToday() && event.result), true).slice(0, 5);
-  const upcoming = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) >= startOfToday())).slice(0, 5);
+  const past = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) < startOfToday() && event.result), true).slice(0, 3);
+  const upcoming = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) >= startOfToday())).slice(0, 3);
+  const roundSwitch = isYouth(id)
+    ? `<div class="appointment-filter">${[["vr", "Vorrunde"], ["rr", "Rückrunde"]].map(([key, label]) => `<button type="button" class="appointment-filter-button ${round === key ? "active" : ""}" data-round="${key}">${label}</button>`).join("")}</div>`
+    : "";
   const standing = state.standings[dataKey];
   const standingsRows = Array.isArray(standing?.rows) ? standing.rows : [];
   const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
@@ -1949,7 +1953,7 @@ function renderTeamProfiles() {
     const label = type === "win" ? "Sieg" : type === "draw" ? "Unentschieden" : "Niederlage";
     return `<article class="profile-match profile-result-${type}">
       <div class="profile-match-main"><strong>${escapeHTML(event.title || "Begegnung")}</strong><small>${getEventStart(event) ? fmtDate.format(getEventStart(event)) : ""} · ${isHome(event) ? "Heim" : "Auswärts"}</small></div>
-      <span class="profile-match-score">${escapeHTML(event.result)}</span><span class="profile-match-label">${label}</span>
+      <span class="profile-match-score">${reportLink(event, escapeHTML(event.result))}</span><span class="profile-match-label">${label}</span>
     </article>`;
   };
   const upcomingMarkup = (event) => `<article class="profile-match profile-upcoming-match">
@@ -1957,7 +1961,7 @@ function renderTeamProfiles() {
     <span class="profile-match-score profile-date-score">${getEventStart(event) ? fmtTime.format(getEventStart(event)) : ""}</span>
   </article>`;
 
-  detail.innerHTML = `<section class="profile-hero">
+  detail.innerHTML = `${roundSwitch}<section class="profile-hero">
       <div class="profile-hero-top"><span class="profile-team-dot large" style="--team-color:${escapeHTML(feed.color || "#315b91")}"></span><span class="profile-season">SAISON 2026/27</span></div>
       <h2>${escapeHTML(feed.name)}${isYouth(id) ? ` · ${round === "vr" ? "Vorrunde" : "Rückrunde"}` : ""}</h2>
       <p>Spielbilanz und Begegnungen der Mannschaft</p>
@@ -1971,20 +1975,26 @@ function renderTeamProfiles() {
       <small class="profile-win-caption">${rate}% der Begegnungen gewonnen</small>
     </section>
     <div class="profile-two-col">
-      <section class="profile-panel"><div class="profile-panel-heading"><h3>Bilanzen</h3><span>${escapeHTML(playerData?.rankLabel || "2026/27")}</span></div>
+      <section class="profile-panel"><div class="profile-panel-heading"><h3>Bilanzen</h3></div>
         ${bilanzMarkup}
+        ${singles.length ? `<p class="profile-muted bilanz-legend">⭐ = die zwei besten Einzelspieler und das beste Doppel nach Siegquote (nur mit mindestens einem Sieg).</p>` : ""}
       </section>
       <section class="profile-panel profile-full-standings-panel"><div class="profile-panel-heading"><h3>Ligatabelle</h3><span>${standing?.updatedAt ? `Stand ${escapeHTML(new Intl.DateTimeFormat("de-DE", { dateStyle: "short" }).format(new Date(standing.updatedAt)))}` : "2026/27"}</span></div>
         ${standingsTable}
       </section>
     </div>
-    <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Letzte Ergebnisse</h3><span>Max. 5 Spiele</span></div>
+    <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Letzte Ergebnisse</h3><span>Max. 3 Spiele</span></div>
       ${past.length ? `<div class="profile-match-list">${past.map(resultMarkup).join("")}</div>` : `<p class="profile-muted">Für diese Mannschaft liegen noch keine abgeschlossenen Ergebnisse vor.</p>`}
     </section>
-    <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Kommende Spiele</h3><span>Max. 5 Spiele</span></div>
+    <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Kommende Spiele</h3><span>Max. 3 Spiele</span></div>
       ${upcoming.length ? `<div class="profile-match-list">${upcoming.map(upcomingMarkup).join("")}</div>` : `<p class="profile-muted">Aktuell sind keine kommenden Spiele eingetragen.</p>`}
     </section>`;
 
+
+  detail.querySelectorAll("[data-round]").forEach(button => button.addEventListener("click", () => {
+    state.profileRound = button.dataset.round;
+    renderTeamProfiles();
+  }));
 }
 
 /* =========================================
@@ -2060,7 +2070,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=14";
+modernStyles.href = "/modern.css?v=15";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
