@@ -16,7 +16,6 @@ const state = {
   standingsTeam: "herren1",
   standingsLoading: false,
   profileTeam: "herren1",
-  profileRound: "rr",
   profilePlayers: {},
   profilePlayersLoading: false,
   profilePlayersLoaded: false,
@@ -537,34 +536,13 @@ document.querySelectorAll(".nav-item").forEach(button => {
    BILANZ UND BESTE MANNSCHAFT
    ========================================= */
 
-/* Jugend: Vor- und Rückrunde getrennt */
-function isYouth(id) {
-  return String(id).startsWith("jugend");
-}
-
-function roundOf(event) {
-  return getEventStart(event).getMonth() >= 7 ? "vr" : "rr";
-}
-
-/* Rückrunde, sobald es dort ein Ergebnis gibt */
-function currentRound(id) {
-  return state.events.some(
-    e => e.sourceId === id && e.result && roundOf(e) === "rr"
-  ) ? "rr" : "vr";
-}
-
-function inRound(event, id, round) {
-  return !isYouth(id) || roundOf(event) === round;
-}
-
-function getTeamStats(feedId, round = currentRound(feedId)) {
+function getTeamStats(feedId) {
   const stats = { wins: 0, draws: 0, losses: 0 };
 
   state.events.forEach(event => {
     if (
       event.sourceId !== feedId ||
       !event.result ||
-      !inRound(event, feedId, round) ||
       /Pok/i.test(event.title)
     ) {
       return;
@@ -582,13 +560,11 @@ function getTeamStats(feedId, round = currentRound(feedId)) {
     ? (2 * stats.wins + stats.draws) / (2 * stats.games)
     : 0;
 
-  stats.label = !isYouth(feedId) ? "" : round === "vr" ? "Vorrunde: " : "Rückrunde: ";
-
   return stats;
 }
 
 function formatStats(stats) {
-  return `${stats.label}${stats.wins} S · ${stats.draws} U · ${stats.losses} N`;
+  return `${stats.wins} S · ${stats.draws} U · ${stats.losses} N`;
 }
 
 function outcome(event) {
@@ -601,10 +577,7 @@ function renderForm(feedId) {
   const names = { win: "Sieg", draw: "Unentschieden", loss: "Niederlage" };
 
   return getPastMyTischtennisEvents()
-    .filter(e =>
-      e.sourceId === feedId && e.result &&
-      inRound(e, feedId, currentRound(feedId))
-    )
+    .filter(e => e.sourceId === feedId && e.result)
     .slice(0, 5)
     .reverse()
     .map(e => {
@@ -1720,6 +1693,20 @@ $("week-all").addEventListener("click", () => {
    AKTUALISIEREN
    ========================================= */
 
+function dedupeCalendarEvents(events) {
+  const unique = new Map();
+  for (const event of events || []) {
+    const start = String(event.start || "").slice(0, 16);
+    const title = String(event.title || "")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const key = `${event.sourceId || ""}|${start}|${title}`;
+    const previous = unique.get(key);
+    if (!previous || (!previous.result && event.result)) unique.set(key, event);
+  }
+  return [...unique.values()];
+}
+
 async function load() {
   if (state.loading) return;
 
@@ -1739,9 +1726,7 @@ async function load() {
 
     const data = await response.json();
 
-    state.events = Array.isArray(data.events)
-      ? data.events
-      : [];
+    state.events = dedupeCalendarEvents(Array.isArray(data.events) ? data.events : []);
 
     state.feeds = Array.isArray(data.feeds)
       ? data.feeds
@@ -1862,7 +1847,7 @@ async function loadProfilePlayers(force = false) {
   state.profilePlayersLoading = true;
   state.profilePlayersError = null;
   try {
-    const response = await fetch(`/api/player-balances`, {
+    const response = await fetch(`/api/player-balances${force ? "?refresh=1" : ""}`, {
       headers: { "accept": "application/json" },
       cache: "no-store"
     });
@@ -1907,21 +1892,16 @@ function renderTeamProfiles() {
 
   const id = state.profileTeam;
   const feed = getProfileFeed(id);
-  const round = state.profileRound;
-  const dataKey = isYouth(id) && round === "rr" ? `${id}-rr` : id;
-  const stats = getTeamStats(id, round);
-  const all = state.events.filter(event => event.sourceId === id && isMyTischtennisEvent(event) && inRound(event, id, round));
-  const roundSwitch = isYouth(id)
-    ? `<div class="appointment-filter">${[["vr", "Vorrunde"], ["rr", "Rückrunde"]].map(([key, label]) => `<button type="button" class="appointment-filter-button ${round === key ? "active" : ""}" data-round="${key}">${label}</button>`).join("")}</div>`
-    : "";
+  const stats = getTeamStats(id);
+  const all = dedupeCalendarEvents(state.events.filter(event => event.sourceId === id && isMyTischtennisEvent(event)));
   const past = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) < startOfToday() && event.result), true).slice(0, 5);
   const upcoming = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) >= startOfToday())).slice(0, 5);
-  const standing = state.standings[dataKey];
+  const standing = state.standings[id];
   const bscRow = standing?.rows?.find(row => row.isBSC);
   const standingsRows = Array.isArray(standing?.rows) ? standing.rows : [];
-  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Spiele</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td>${escapeStanding(row.matches)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
+  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>S</th><th>U</th><th>N</th><th>Spiele</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td>${escapeStanding(row.matches)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
-  const playerData = state.profilePlayers[dataKey];
+  const playerData = state.profilePlayers[id];
   const hasPlayerSource = Boolean(PROFILE_PLAYER_SOURCES[id]);
   const rankedPlayers = (playerData?.players || []).map(player => {
     const match = String(player.balance || "").match(/^(\d+)\s*:\s*(\d+)$/);
@@ -1971,7 +1951,7 @@ function renderTeamProfiles() {
     <span class="profile-match-score profile-date-score">${getEventStart(event) ? fmtTime.format(getEventStart(event)) : ""}</span>
   </article>`;
 
-  detail.innerHTML = `${roundSwitch}<section class="profile-hero">
+  detail.innerHTML = `<section class="profile-hero">
       <div class="profile-hero-top"><span class="profile-team-dot large" style="--team-color:${escapeHTML(feed.color || "#315b91")}"></span><span class="profile-season">SAISON 2026/27</span></div>
       <h2>${escapeHTML(feed.name)}</h2>
       <p>Spielbilanz und Begegnungen der Mannschaft</p>
@@ -1999,11 +1979,6 @@ function renderTeamProfiles() {
     <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Kommende Spiele</h3><span>Max. 5 Spiele</span></div>
       ${upcoming.length ? `<div class="profile-match-list">${upcoming.map(upcomingMarkup).join("")}</div>` : `<p class="profile-muted">Aktuell sind keine kommenden Spiele eingetragen.</p>`}
     </section>`;
-
-  detail.querySelectorAll("[data-round]").forEach(button => button.addEventListener("click", () => {
-    state.profileRound = button.dataset.round;
-    renderTeamProfiles();
-  }));
 }
 
 /* =========================================
@@ -2022,7 +1997,7 @@ async function loadStandings(force = false) {
   state.standingsLoading = true;
   if (state.page === "teams") renderTeamProfiles();
   try {
-    const response = await fetch(`/api/standings`, { cache: "no-store" });
+    const response = await fetch(`/api/standings${force ? "?refresh=1" : ""}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`Serverfehler ${response.status}`);
     const data = await response.json();
     state.standings = data.teams || {};

@@ -105,3 +105,87 @@
   .modern-event-card { background: var(--panel); border-color: var(--line); }
   .stat-card { background: var(--panel); }
 }
+
+
+/* =========================================
+   BSC TEAM PROFILE – BLUE LEAGUE TABLE
+   ========================================= */
+.profile-full-standings-panel {
+  min-width: 0;
+  overflow: hidden;
+  border-color: #d7e5f5;
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbff 100%);
+}
+.profile-full-standings-panel .profile-panel-heading h3 { color: #173f70; }
+.profile-standings-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #cbdcf0;
+  border-radius: 10px;
+  background: #fff;
+  -webkit-overflow-scrolling: touch;
+}
+.profile-standings-table {
+  width: 100%;
+  min-width: 0 !important;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #294563;
+  font-size: 10px;
+  text-align: center;
+}
+.profile-standings-table th {
+  padding: 9px 4px;
+  background: linear-gradient(180deg, #eaf3ff 0%, #dceaff 100%);
+  border-bottom: 1px solid #c6d9f0;
+  color: #31577f;
+  font-size: 9px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.profile-standings-table td {
+  padding: 9px 4px;
+  border-bottom: 1px solid #e6eef7;
+  color: #405a75;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.profile-standings-table tbody tr:nth-child(even):not(.bsc-row) td { background: #f5f9fe; }
+.profile-standings-table tbody tr:last-child td { border-bottom: 0; }
+.profile-standings-table td:nth-child(1) { width: 7%; color: #55708d; font-weight: 850; }
+.profile-standings-table td.club-name { width: 43%; min-width: 0; padding-left: 7px; text-align: left; white-space: normal; overflow-wrap: anywhere; color: #294766; }
+.profile-standings-table td:nth-child(3),
+.profile-standings-table td:nth-child(4),
+.profile-standings-table td:nth-child(5) { width: 7%; }
+.profile-standings-table td:nth-child(6) { width: 17%; }
+.profile-standings-table td:nth-child(7) { width: 12%; }
+.profile-standings-table td.rank,
+.profile-standings-table td.points { color: #244e7a; font-weight: 900; }
+.profile-standings-table tbody tr.bsc-row td {
+  background: #dcecff !important;
+  border-top: 1px solid #a9c8ec;
+  border-bottom: 1px solid #a9c8ec;
+  color: #123f70;
+  font-weight: 900;
+}
+.profile-standings-table tbody tr.bsc-row td:first-child { box-shadow: inset 3px 0 0 #3478bd; }
+@media (max-width: 700px) {
+  .profile-two-col { grid-template-columns: minmax(0, 1fr); }
+  .profile-two-col .profile-panel { padding: 11px 9px; }
+  .profile-full-standings-panel .profile-panel-heading { margin-bottom: 9px; }
+  .profile-full-standings-panel .profile-panel-heading h3 { font-size: 12px; }
+  .profile-full-standings-panel .profile-panel-heading > span { font-size: 9px; }
+  .profile-standings-table { font-size: 8px; }
+  .profile-standings-table th { padding: 7px 2px; font-size: 7.5px; }
+  .profile-standings-table td { padding: 7px 2px; font-size: 8px; }
+  .profile-standings-table td.club-name { padding-left: 4px; }
+}
+@media (max-width: 380px) {
+  .profile-standings-table th { font-size: 7px; }
+  .profile-standings-table td { font-size: 7.5px; }
+  .profile-standings-table td.club-name { font-size: 7px; }
+}
