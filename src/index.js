@@ -27,7 +27,7 @@ const FEEDS = [
 const CLUB_ID = "416087";
 const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
-const VERSION = 7;
+const VERSION = 8;
 
 const REFRESH_INTERVAL = 6 * 60 * 60 * 1000 - 60000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
@@ -171,6 +171,7 @@ function toEvent(meeting, feed) {
       ? `${feed.name} · ${round === "vr" ? "Vorrunde" : "Rückrunde"}`
       : feed.name,
     round,
+    reportUrl: done ? meeting.pdf_url || null : null,
     provider: feed.provider,
     color: feed.color,
     title: `${meeting.team_home} vs ${meeting.team_away} (${meeting.league_short_name || ""}${round ? ` · ${round.toUpperCase().replace("VR", "Vorr.").replace("RR", "Rückr.")}` : ""})`,
