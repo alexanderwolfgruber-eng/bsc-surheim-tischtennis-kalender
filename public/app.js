@@ -26,6 +26,7 @@ const state = {
   profileTeam: readSetting("team") || "herren1",
   profileRound: "rr",
   profileResults: 3,
+  overviewResults: 3,
   profilePlayers: {},
   profilePlayersLoading: false,
   profilePlayersLoaded: false,
@@ -585,7 +586,7 @@ function setPage(page) {
     appointments: "Kalender",
     calendar: "Kalender",
     teams: "Mannschaften",
-    statistics: "Statistik"
+    statistics: "Statistiken"
   };
 
   $("page-title").textContent = titles[page];
@@ -701,8 +702,7 @@ function renderLastResults() {
   }
 
   const events = getPastMyTischtennisEvents()
-    .filter(e => e.result && /^\d+\s*:\s*\d+$/.test(String(e.result).trim()))
-    .slice(0, 5);
+    .filter(e => e.result && /^\d+\s*:\s*\d+$/.test(String(e.result).trim()));
 
   const outcomeLabels = {
     win: "Sieg",
@@ -719,7 +719,7 @@ function renderLastResults() {
       </div>
     </div>
     <div class="overview-events results-list">
-      ${events.map(e => {
+      ${events.slice(0, state.overviewResults).map(e => {
         const resultType = outcome(e);
         const homeAway = isHome(e) ? "Heimspiel" : "Auswärtsspiel";
         return `
@@ -742,7 +742,13 @@ function renderLastResults() {
         `;
       }).join("")}
     </div>
+    ${events.length > state.overviewResults ? `<button type="button" class="more-results" data-more-overview>Weitere Ergebnisse ▾</button>` : ""}
   `;
+
+  section.querySelector("[data-more-overview]")?.addEventListener("click", () => {
+    state.overviewResults += 3;
+    renderLastResults();
+  });
 }
 
 function getCountdown(date) {
