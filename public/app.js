@@ -502,6 +502,27 @@ function getWeekEvents() {
    SEITENNAVIGATION
    ========================================= */
 
+/* Umschalter Kalender <-> Liste, oben rechts */
+function updateViewToggle() {
+  let button = $("view-toggle");
+
+  if (!button) {
+    button = document.createElement("button");
+    button.type = "button";
+    button.id = "view-toggle";
+    button.addEventListener("click", () => {
+      setPage(state.page === "calendar" ? "appointments" : "calendar");
+    });
+  }
+
+  const isCalendar = state.page === "calendar";
+  button.hidden = !isCalendar && state.page !== "appointments";
+  button.textContent = isCalendar ? "☷ Liste" : "▣ Kalender";
+
+  const page = $(isCalendar ? "calendar-page" : "appointments-page");
+  if (!button.hidden) page.prepend(button);
+}
+
 function setPage(page) {
   state.page = page;
 
@@ -513,19 +534,20 @@ function setPage(page) {
   document.querySelectorAll(".nav-item").forEach(button => {
     button.classList.toggle(
       "active",
-      button.dataset.page === page
+      button.dataset.page === (page === "appointments" ? "calendar" : page)
     );
   });
 
   const titles = {
     overview: "Überblick",
-    appointments: "Termine",
+    appointments: "Kalender",
     calendar: "Kalender",
     teams: "Mannschaften"
   };
 
   $("page-title").textContent = titles[page];
 
+  updateViewToggle();
   render();
 
   if (page === "teams") {
@@ -537,7 +559,8 @@ function setPage(page) {
 
 document.querySelectorAll(".nav-item").forEach(button => {
   button.addEventListener("click", () => {
-    setPage(button.dataset.page);
+    /* "Kalender" öffnet standardmäßig die Listenansicht */
+    setPage(button.dataset.page === "calendar" ? "appointments" : button.dataset.page);
   });
 });
 
@@ -2054,7 +2077,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=16";
+modernStyles.href = "/modern.css?v=17";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();

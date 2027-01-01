@@ -968,3 +968,11 @@
   border: 1px solid #d6e0f0; border-radius: 6px; background: #f2f6fc;
   color: #2d4a7a; font-size: 12px; font-weight: 700;
 }
+
+/* Umschalter Kalender / Liste */
+#view-toggle {
+  display: block; margin: 0 0 10px auto; padding: 7px 14px;
+  border: 1px solid #2d4a7a; border-radius: 6px; background: #2d4a7a;
+  color: #fff; font-size: 12px; font-weight: 700;
+}
+@media print { #view-toggle { display: none !important; } }
