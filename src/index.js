@@ -559,7 +559,7 @@ async function getStandings(env, force = false) {
    MyTischtennis JSON-Loader + Aufstellung
    ========================================= */
 
-const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v1";
+const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v2";
 const PLAYER_BALANCES_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
 const PLAYER_BALANCE_FEEDS = [
@@ -600,26 +600,45 @@ async function fetchMyttJson(url) {
 }
 
 async function fetchPlayerBalanceFeed(feed) {
+  // Die Mannschaftsaufstellung liefert Rang + NU-ID. Die Vereins-Gesamtbilanz
+  // liefert die tatsächlichen Werte der Spalten "Einsätze" und "Gesamt".
   const rosterUrl = new URL("https://www.mytischtennis.de/api/ttr/team/players");
   rosterUrl.searchParams.set("teamId", feed.teamId);
 
-  const balanceUrl = new URL(
-    `https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/${encodeURIComponent(feed.leagueSlug)}/gruppe/${feed.groupId}/mannschaft/${feed.teamId}/${feed.teamName}/spielerbilanzen/gesamt`
+  const clubBalanceUrl = new URL(
+    "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/bilanzen/gesamt"
   );
-  balanceUrl.searchParams.set(
+  clubBalanceUrl.searchParams.set(
     "_data",
-    "routes/click-tt+/$association+/$season+/$type+/($groupname).gruppe.$urlid_.mannschaft.$teamid.$teamname+/spielerbilanzen.$filter"
+    "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/bilanzen.$filter"
   );
 
-  const [rosterPayload, balancePayload] = await Promise.all([
+  const [rosterPayload, clubBalancePayload] = await Promise.all([
     fetchMyttJson(rosterUrl),
-    fetchMyttJson(balanceUrl)
+    fetchMyttJson(clubBalanceUrl)
   ]);
-  const roster = rosterPayload?.data || rosterPayload?.players || [];
-  const balanceRoot = balancePayload?.data || balancePayload;
-  const balances = balanceRoot?.player_balances || balanceRoot?.playerBalances || [];
-  if (!Array.isArray(roster) || !roster.length) throw new Error("Die Mannschaftsaufstellung ist leer.");
-  if (!Array.isArray(balances) || !balances.length) throw new Error("Die Gesamtbilanzen sind leer oder nicht verfügbar.");
+
+  const roster = Array.isArray(rosterPayload?.data)
+    ? rosterPayload.data
+    : Array.isArray(rosterPayload?.players) ? rosterPayload.players : [];
+  const clubRoot = clubBalancePayload?.data || clubBalancePayload;
+  const teamBalances = Array.isArray(clubRoot?.team_balances)
+    ? clubRoot.team_balances
+    : [];
+  const teamBalance = teamBalances.find(team => String(team.team_id) === String(feed.teamId));
+  const balances = Array.isArray(teamBalance?.player_balances)
+    ? teamBalance.player_balances
+    : [];
+
+  if (!roster.length) throw new Error("Die Mannschaftsaufstellung ist leer oder nicht verfügbar.");
+  if (!teamBalances.length) {
+    throw new Error("Die Vereins-Gesamtbilanz enthält keine Mannschaftsdaten (team_balances).");
+  }
+  if (!teamBalance) {
+    const foundIds = teamBalances.map(team => String(team.team_id || "?")).join(", ");
+    throw new Error(`Mannschaft ${feed.teamId} wurde in der Vereins-Gesamtbilanz nicht gefunden. Gelieferte Team-IDs: ${foundIds || "keine"}.`);
+  }
+  if (!balances.length) throw new Error(`Für ${feed.name} sind in der Vereins-Gesamtbilanz keine Spielerdaten enthalten.`);
 
   const balanceById = new Map(balances.map(player => [
     normalizePlayerId(player.player_id || player.internal_id), player
@@ -645,6 +664,10 @@ async function fetchPlayerBalanceFeed(feed) {
   });
 
   if (!players.length) throw new Error("Es konnten keine Spieler zugeordnet werden.");
+  if (players.every(player => player.appearances === null && player.balance === null)) {
+    throw new Error(`Für ${feed.name} konnten keine Spielerwerte anhand der NU-IDs zugeordnet werden.`);
+  }
+
   return {
     name: feed.name,
     players,
