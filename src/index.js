@@ -555,30 +555,69 @@ async function getStandings(env, force = false) {
 
 
 /* =========================================
-   SPIELERBILANZEN – HERREN 1 + HERREN 2
-   MyTischtennis JSON-Loader + Aufstellung
+   SPIELERBILANZEN – HERREN 1–3 + JUGEND 1–2 (VORRUNDE)
+   MyTischtennis Vereins-Gesamtbilanz + Mannschaftsaufstellung
    ========================================= */
 
-const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v2";
+const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v4";
 const PLAYER_BALANCES_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
 
 const PLAYER_BALANCE_FEEDS = [
   {
-    id: "herren1", name: "Herren 1", rankPrefix: "1",
+    id: "herren1", name: "Herren 1", rankPrefix: "1", rankLabel: "Rangfolge 2026/27",
     groupId: "523893", teamId: "3114154", teamName: "BSC_Surheim",
-    leagueSlug: "Erwachsene_Bezirksklasse_B_Gruppe_8_(Bayerischer_TTV_-_Oberbayern-Ost)",
     sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_B_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/523893/mannschaft/3114154/BSC_Surheim/spielerbilanzen/gesamt"
   },
   {
-    id: "herren2", name: "Herren 2", rankPrefix: "2",
+    id: "herren2", name: "Herren 2", rankPrefix: "2", rankLabel: "Rangfolge 2026/27",
     groupId: "524212", teamId: "3117444", teamName: "BSC_Surheim_II",
-    leagueSlug: "Erwachsene_Bezirksklasse_D_Gruppe_8_(Bayerischer_TTV_-_Oberbayern-Ost)",
     sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt"
+  },
+  {
+    id: "herren3", name: "Herren 3", rankPrefix: "3", rankLabel: "Rangfolge 2026/27",
+    groupId: "529837", teamId: "3149543", teamName: "BSC_Surheim_III",
+    sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_E_Gruppe_2_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/529837/mannschaft/3149543/BSC_Surheim_III/spielerbilanzen/gesamt"
+  },
+  {
+    id: "jugend1", name: "Jugend 1", rankPrefix: "1", rankLabel: "Vorrunde 2026/27",
+    groupId: "524312", teamId: "3119831", teamName: "BSC_Surheim",
+    sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Jugend_19_Bezirksklasse_A_Gruppe_2_%28Bayerischer_TTV_-_Oberbayern-Ost%29_Vorrunde/gruppe/524312/mannschaft/3119831/BSC_Surheim/spielerbilanzen/gesamt"
+  },
+  {
+    id: "jugend2", name: "Jugend 2", rankPrefix: "2", rankLabel: "Vorrunde 2026/27",
+    groupId: "524481", teamId: "3163485", teamName: "BSC_Surheim_II",
+    sourceUrl: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Jugend_19_Bezirksklasse_B_Gruppe_3_%28Bayerischer_TTV_-_Oberbayern-Ost%29_Vorrunde/gruppe/524481/mannschaft/3163485/BSC_Surheim_II/spielerbilanzen/gesamt"
   }
 ];
 
 function normalizePlayerId(value) {
   return String(value || "").toUpperCase().replace(/^NU/, "");
+}
+
+async function fetchTeamRoster(feed) {
+  const url = new URL("https://www.mytischtennis.de/api/ttr/team/players");
+  url.searchParams.set("teamId", feed.teamId);
+  const payload = await fetchMyttJson(url);
+  const roster = Array.isArray(payload?.data) ? payload.data : [];
+  return new Map(roster.map(player => [
+    normalizePlayerId(player?.internal_id),
+    player
+  ]).filter(([id]) => id));
+}
+
+function formatPlayerRank(feed, player, rosterPlayer) {
+  const rosterRank = rosterPlayer?.rank;
+  const sourceRank = player?.player_rank;
+  const raw = String(rosterRank ?? sourceRank ?? "").trim();
+  const match = raw.match(/^(\d+(?:\.\d+)?)(.*)$/);
+  if (!match) return `${feed.rankPrefix}.–`;
+  // Falls die Aufstellungs-API bereits eine vollständige Rangnummer liefert,
+  // nicht nochmals das Mannschaftspräfix davor setzen.
+  const rankBase = match[1].includes(".") ? match[1] : `${feed.rankPrefix}.${match[1]}`;
+  // Die Kennzeichnung (VR) aus der Gesamtbilanz bleibt sichtbar, auch wenn
+  // die Aufstellungs-API nur die numerische Rangposition liefert.
+  const suffix = String(sourceRank || "").match(/\(VR\)/i)?.[0] || match[2].trim();
+  return `${rankBase}${suffix ? ` ${suffix}` : ""}`;
 }
 
 async function fetchMyttJson(url) {
@@ -600,11 +639,9 @@ async function fetchMyttJson(url) {
 }
 
 async function fetchPlayerBalanceFeed(feed) {
-  // Die Mannschaftsaufstellung liefert Rang + NU-ID. Die Vereins-Gesamtbilanz
-  // liefert die tatsächlichen Werte der Spalten "Einsätze" und "Gesamt".
-  const rosterUrl = new URL("https://www.mytischtennis.de/api/ttr/team/players");
-  rosterUrl.searchParams.set("teamId", feed.teamId);
-
+  // Die Vereins-Gesamtbilanz enthält die bestätigten Werte direkt unter
+  // data.teams[].team_balancesheet[].single_player_statistics.
+  // Anders als zunächst angenommen gibt es hier kein team_balances-Feld.
   const clubBalanceUrl = new URL(
     "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/bilanzen/gesamt"
   );
@@ -613,63 +650,71 @@ async function fetchPlayerBalanceFeed(feed) {
     "routes/click-tt+/$association+/$season+/verein.$clubid.$clubname+/bilanzen.$filter"
   );
 
-  const [rosterPayload, clubBalancePayload] = await Promise.all([
-    fetchMyttJson(rosterUrl),
-    fetchMyttJson(clubBalanceUrl)
-  ]);
+  const payload = await fetchMyttJson(clubBalanceUrl);
+  // Die Aufstellung liefert bei Jugendmannschaften teils präzisere Rangfolgen
+  // als player_rank in der Bilanz (dort können mehrere Spieler Rang 1 haben).
+  let rosterById = new Map();
+  try { rosterById = await fetchTeamRoster(feed); } catch { /* Bilanzwerte bleiben nutzbar */ }
 
-  const roster = Array.isArray(rosterPayload?.data)
-    ? rosterPayload.data
-    : Array.isArray(rosterPayload?.players) ? rosterPayload.players : [];
-  const clubRoot = clubBalancePayload?.data || clubBalancePayload;
-  const teamBalances = Array.isArray(clubRoot?.team_balances)
-    ? clubRoot.team_balances
-    : [];
-  const teamBalance = teamBalances.find(team => String(team.team_id) === String(feed.teamId));
-  const balances = Array.isArray(teamBalance?.player_balances)
-    ? teamBalance.player_balances
+  const clubTeams = Array.isArray(payload?.data?.teams)
+    ? payload.data.teams
     : [];
 
-  if (!roster.length) throw new Error("Die Mannschaftsaufstellung ist leer oder nicht verfügbar.");
-  if (!teamBalances.length) {
-    throw new Error("Die Vereins-Gesamtbilanz enthält keine Mannschaftsdaten (team_balances).");
+  const teamSheets = clubTeams.flatMap(clubTeam =>
+    Array.isArray(clubTeam?.team_balancesheet)
+      ? clubTeam.team_balancesheet
+      : []
+  );
+  const teamSheet = teamSheets.find(sheet =>
+    String(sheet?.team_id) === String(feed.teamId)
+  );
+  const singleStats = Array.isArray(teamSheet?.single_player_statistics)
+    ? teamSheet.single_player_statistics
+    : [];
+
+  if (!clubTeams.length) {
+    throw new Error("Die Vereins-Gesamtbilanz enthält keine Mannschaftsdaten (data.teams). Antwortstruktur unerwartet.");
   }
-  if (!teamBalance) {
-    const foundIds = teamBalances.map(team => String(team.team_id || "?")).join(", ");
+  if (!teamSheet) {
+    const foundIds = teamSheets.map(sheet => String(sheet?.team_id || "?")).join(", ");
     throw new Error(`Mannschaft ${feed.teamId} wurde in der Vereins-Gesamtbilanz nicht gefunden. Gelieferte Team-IDs: ${foundIds || "keine"}.`);
   }
-  if (!balances.length) throw new Error(`Für ${feed.name} sind in der Vereins-Gesamtbilanz keine Spielerdaten enthalten.`);
+  if (!singleStats.length) {
+    throw new Error(`Für ${feed.name} sind keine Einzelspielerwerte (single_player_statistics) enthalten.`);
+  }
 
-  const balanceById = new Map(balances.map(player => [
-    normalizePlayerId(player.player_id || player.internal_id), player
-  ]));
+  // Bei Herren 2 können auch Spieler aus einer höheren Mannschaft auftauchen,
+  // die dort ausgeholfen haben. Für das Profil nur Spieler dieser Mannschaft.
+  const players = singleStats
+    .filter(player => String(player?.team_number) === String(feed.rankPrefix))
+    .map(player => {
+      const rosterPlayer = rosterById.get(normalizePlayerId(player?.player_nu_person_id));
+      const rank = formatPlayerRank(feed, player, rosterPlayer);
+      const wins = player?.points_won;
+      const losses = player?.points_lost;
+      const appearances = player?.meeting_count;
+      const hasBalance = wins !== undefined && wins !== null && losses !== undefined && losses !== null;
+      return {
+        rank,
+        name: `${player?.player_firstname || ""} ${player?.player_lastname || ""}`.trim(),
+        appearances: appearances === undefined || appearances === null ? null : Number(appearances),
+        balance: hasBalance ? `${wins}:${losses}` : null
+      };
+    })
+    .filter(player => player.name)
+    .sort((a, b) => {
+      const ar = Number(a.rank.match(/^\d+\.(\d+)/)?.[1]);
+      const br = Number(b.rank.match(/^\d+\.(\d+)/)?.[1]);
+      return (Number.isFinite(ar) ? ar : 999) - (Number.isFinite(br) ? br : 999);
+    });
 
-  const players = roster.map(player => {
-    const balance = balanceById.get(normalizePlayerId(player.internal_id || player.player_id));
-    const appearances = balance?.meetings_count;
-    const wins = balance?.points_won;
-    const losses = balance?.points_lost;
-    const hasBalance = wins !== undefined && wins !== null && losses !== undefined && losses !== null;
-    const rank = Number(player.rank);
-    return {
-      rank: `${feed.rankPrefix}.${Number.isFinite(rank) && rank > 0 ? rank : "–"}`,
-      name: `${player.firstname || ""} ${player.lastname || ""}`.trim(),
-      appearances: appearances === undefined || appearances === null ? null : Number(appearances),
-      balance: hasBalance ? `${wins}:${losses}` : null
-    };
-  }).filter(player => player.name).sort((a, b) => {
-    const ar = Number(a.rank.split(".")[1]);
-    const br = Number(b.rank.split(".")[1]);
-    return ar - br;
-  });
-
-  if (!players.length) throw new Error("Es konnten keine Spieler zugeordnet werden.");
-  if (players.every(player => player.appearances === null && player.balance === null)) {
-    throw new Error(`Für ${feed.name} konnten keine Spielerwerte anhand der NU-IDs zugeordnet werden.`);
+  if (!players.length) {
+    throw new Error(`Für ${feed.name} wurden keine Spieler mit Mannschaftsnummer ${feed.rankPrefix} gefunden.`);
   }
 
   return {
     name: feed.name,
+    rankLabel: feed.rankLabel,
     players,
     updatedAt: new Date().toISOString(),
     stale: false,
