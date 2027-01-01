@@ -841,3 +841,49 @@
   #calendar-page .event { font-size: 6.5px !important; }
   .bottom-nav .nav-item { font-size: 8px !important; }
 }
+
+/* Smartphone-Korrektur Tabellenkopf: Mannschaft und Sp. vollständig sichtbar. */
+@media screen and (max-width: 600px) {
+  #standings-page .standings-table-wrap {
+    overflow-x: hidden !important;
+  }
+  #standings-page table.standings-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+  }
+  #standings-page table.standings-table th:nth-child(1),
+  #standings-page table.standings-table td:nth-child(1) { width: 6% !important; }
+  #standings-page table.standings-table th:nth-child(2),
+  #standings-page table.standings-table td:nth-child(2) { width: 31% !important; }
+  #standings-page table.standings-table th:nth-child(3),
+  #standings-page table.standings-table td:nth-child(3) { width: 8% !important; }
+  #standings-page table.standings-table th:nth-child(4),
+  #standings-page table.standings-table td:nth-child(4),
+  #standings-page table.standings-table th:nth-child(5),
+  #standings-page table.standings-table td:nth-child(5),
+  #standings-page table.standings-table th:nth-child(6),
+  #standings-page table.standings-table td:nth-child(6) { width: 5.5% !important; }
+  #standings-page table.standings-table th:nth-child(7),
+  #standings-page table.standings-table td:nth-child(7) { width: 23% !important; }
+  #standings-page table.standings-table th:nth-child(8),
+  #standings-page table.standings-table td:nth-child(8) { width: 15.5% !important; }
+  #standings-page table.standings-table thead th:nth-child(2) {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: 7.5px !important;
+    line-height: 1.05 !important;
+  }
+  #standings-page table.standings-table thead th:nth-child(3) {
+    white-space: nowrap !important;
+    font-size: 8px !important;
+  }
+  #standings-page table.standings-table td.club-name {
+    width: 31% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+}
