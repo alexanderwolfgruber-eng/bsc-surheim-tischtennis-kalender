@@ -1912,7 +1912,6 @@ function renderTeamProfiles() {
   const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
   const playerData = state.profilePlayers[dataKey];
-  const hasPlayerSource = Boolean(PROFILE_PLAYER_SOURCES[id]);
   const rankedPlayers = (playerData?.players || []).map(player => {
     const match = String(player.balance || "").match(/^(\d+)\s*:\s*(\d+)$/);
     const wins = match ? Number(match[1]) : -1;
@@ -1930,33 +1929,21 @@ function renderTeamProfiles() {
   });
   const singles = playerData?.players || [];
   const doubles = playerData?.doubles || [];
-  const bilanzRow = (rank, name, balance) => `<div class="bilanz-row"><span>${escapeHTML(rank)}</span><span>${escapeHTML(name)}</span><strong>${escapeHTML(balance || "–")}</strong></div>`;
+  const topPlayers = rankedPlayers.filter(p => p.wins > 0).slice(0, 2).map(p => p.name);
+  const score = balance => {
+    const [won, lost] = String(balance || "0:0").split(":").map(Number);
+    return { won, rate: won + lost ? won / (won + lost) : 0 };
+  };
+  const bestDouble = doubles
+    .filter(d => score(d.balance).won > 0)
+    .sort((a, b) => score(b.balance).rate - score(a.balance).rate || score(b.balance).won - score(a.balance).won)[0];
+  const bilanzRow = (rank, name, balance, best) => `<div class="bilanz-row${best ? " is-best" : ""}"><span>${escapeHTML(rank)}</span><span>${best ? "⭐ " : ""}${escapeHTML(name)}</span><strong>${escapeHTML(balance || "–")}</strong></div>`;
   const bilanzMarkup = singles.length
     ? `<h4 class="bilanz-title">Einzel</h4>
-       ${singles.map(p => bilanzRow(p.rank, p.name, p.balance)).join("")}
+       ${singles.map(p => bilanzRow(p.rank, p.name, p.balance, topPlayers.includes(p.name))).join("")}
        <h4 class="bilanz-title">Doppel</h4>
-       ${doubles.length ? doubles.map((d, i) => bilanzRow(`${i + 1}.`, d.names, d.balance)).join("") : `<p class="profile-muted">Keine Doppelbilanzen verfügbar.</p>`}`
+       ${doubles.length ? doubles.map((d, i) => bilanzRow(`${i + 1}.`, d.names, d.balance, d === bestDouble)).join("") : `<p class="profile-muted">Keine Doppelbilanzen verfügbar.</p>`}`
     : `<p class="profile-muted">${state.profilePlayersLoading ? "Bilanzen werden geladen …" : escapeHTML(playerData?.error || state.profilePlayersError || "Noch keine Bilanzen vorhanden.")}</p>`;
-  const playersMarkup = hasPlayerSource ? `
-    <section class="profile-panel profile-players-panel">
-      <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>${escapeHTML(playerData?.rankLabel || "Rangfolge 2026/27")}</span></div>
-      ${rankedPlayers.length ? `
-        <div class="profile-player-columns"><span>Platz</span><span>Spieler</span><span>Einsätze</span><span>Gesamt</span></div>
-        <div class="profile-player-list">
-          ${rankedPlayers.slice(0, 2).map(player => `<div class="profile-player-row${player.place <= 3 ? ` is-top-${player.place}` : ""}">
-            <span class="profile-player-place">${player.place <= 3 ? ["🥇", "🥈", "🥉"][player.place - 1] : `${player.place}.`}</span>
-            <span class="profile-player-name">${escapeHTML(player.name)}</span>
-            <span class="profile-player-appearances">${player.appearances == null ? "–" : player.appearances}</span>
-            <strong class="profile-player-balance">${player.balance == null ? "–" : escapeHTML(player.balance)}</strong>
-          </div>`).join("")}
-        </div>
-        <p class="profile-player-note">Die zwei besten Einzelspieler nach Siegquote; bei Gleichstand entscheiden Einsätze und Bilanzdifferenz.</p>
-        <p class="profile-player-note">Automatisch aus der MyTischtennis-Gesamtbilanz geladen: ausschließlich „Einsätze“ und „Gesamt“.${playerData.stale ? " Die angezeigten Daten stammen aus dem letzten erfolgreichen Abruf." : ""}</p>
-        ${playerData.updatedAt ? `<p class="profile-player-note">Letzter Abruf: ${escapeHTML(new Date(playerData.updatedAt).toLocaleString("de-DE"))}</p>` : ""}
-      ` : `<p class="profile-muted">${state.profilePlayersLoading ? "Spielerbilanzen werden direkt bei MyTischtennis abgerufen …" : (playerData?.error || state.profilePlayersError || "Spielerbilanzen sind noch nicht verfügbar. Bitte später erneut versuchen.")}</p>`}
-      <a class="profile-player-source" href="${escapeHTML(PROFILE_PLAYER_SOURCES[id])}" target="_blank" rel="noopener noreferrer">Quelle: MyTischtennis – Gesamtbilanz ↗</a>
-    </section>` : "";
-
   const resultMarkup = (event) => {
     const type = outcome(event);
     const label = type === "win" ? "Sieg" : type === "draw" ? "Unentschieden" : "Niederlage";
@@ -1991,7 +1978,6 @@ function renderTeamProfiles() {
         ${standingsTable}
       </section>
     </div>
-    ${playersMarkup}
     <section class="profile-panel profile-matches-panel"><div class="profile-panel-heading"><h3>Letzte Ergebnisse</h3><span>Max. 5 Spiele</span></div>
       ${past.length ? `<div class="profile-match-list">${past.map(resultMarkup).join("")}</div>` : `<p class="profile-muted">Für diese Mannschaft liegen noch keine abgeschlossenen Ergebnisse vor.</p>`}
     </section>
@@ -2074,7 +2060,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=13";
+modernStyles.href = "/modern.css?v=14";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
