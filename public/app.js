@@ -1826,7 +1826,10 @@ function getProfileFeed(id) {
 // Quellen der automatisch geladenen Spielerbilanzen (nur Herren 1 + Herren 2).
 const PROFILE_PLAYER_SOURCES = {
   herren1: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_B_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/523893/mannschaft/3114154/BSC_Surheim/spielerbilanzen/gesamt",
-  herren2: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt"
+  herren2: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt",
+  herren3: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_E_Gruppe_2_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/529837/mannschaft/3149543/BSC_Surheim_III/spielerbilanzen/gesamt",
+  jugend1: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Jugend_19_Bezirksklasse_A_Gruppe_2_%28Bayerischer_TTV_-_Oberbayern-Ost%29_Vorrunde/gruppe/524312/mannschaft/3119831/BSC_Surheim/spielerbilanzen/gesamt",
+  jugend2: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Jugend_19_Bezirksklasse_B_Gruppe_3_%28Bayerischer_TTV_-_Oberbayern-Ost%29_Vorrunde/gruppe/524481/mannschaft/3163485/BSC_Surheim_II/spielerbilanzen/gesamt"
 };
 
 async function loadProfilePlayers(force = false) {
@@ -1890,7 +1893,7 @@ function renderTeamProfiles() {
   const hasPlayerSource = Boolean(PROFILE_PLAYER_SOURCES[id]);
   const playersMarkup = hasPlayerSource ? `
     <section class="profile-panel profile-players-panel">
-      <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>Rangfolge 2026/27</span></div>
+      <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>${escapeHTML(playerData?.rankLabel || "Rangfolge 2026/27")}</span></div>
       ${playerData?.players?.length ? `
         <div class="profile-player-columns"><span>Rang</span><span>Spieler</span><span>Einsätze</span><span>Gesamt</span></div>
         <div class="profile-player-list">
