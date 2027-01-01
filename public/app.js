@@ -1954,12 +1954,7 @@ function renderTeamProfiles() {
     </section>
     <div class="profile-two-col">
       <section class="profile-panel"><div class="profile-panel-heading"><h3>Tabellenstand</h3><span>2026/27</span></div>
-        ${bscRow ? `<div class="profile-rank"><strong>${escapeHTML(bscRow.rank)}.</strong><div><b>${escapeHTML(bscRow.team || feed.name)}</b><small>${escapeHTML(bscRow.points || "–")} Punkte · ${escapeHTML(bscRow.played || stats.games)} Spiele</small></div></div>` : `<p class="profile-muted">Der Tabellenplatz ist aktuell nicht verfügbar. Die Tabelle kann unter „Tabellen“ aufgerufen werden.</p>`}
-      </section>
-      <section class="profile-panel"><div class="profile-panel-heading"><h3>Saisonbilanz</h3><span>Ergebnisse</span></div>
-        <div class="profile-record"><span><i class="record-dot win"></i>Siege</span><b>${stats.wins}</b></div>
-        <div class="profile-record"><span><i class="record-dot draw"></i>Unentschieden</span><b>${stats.draws}</b></div>
-        <div class="profile-record"><span><i class="record-dot loss"></i>Niederlagen</span><b>${stats.losses}</b></div>
+        ${bscRow ? `<div class="profile-rank"><strong>${escapeHTML(bscRow.rank)}.</strong><div><b>${escapeHTML(bscRow.team || feed.name)}</b><small>${escapeHTML(bscRow.points || "–")} Punkte · ${escapeHTML(bscRow.played || stats.games)} Spiele</small></div></div>` : `<p class="profile-muted">Der Tabellenplatz ist aktuell nicht verfügbar. Die vollständige Tabelle findest du unter „Tabellen“.</p>`}
       </section>
     </div>
     ${playersMarkup}
