@@ -870,3 +870,20 @@
   #standings-page table.standings-table td:nth-child(8) { width:13% !important; white-space:nowrap !important; }
   #standings-page table.standings-table td:nth-child(7) { overflow:visible !important; text-overflow:clip !important; font-variant-numeric:tabular-nums; }
 }
+
+/* Spielerprofile: Spalten entsprechen den offiziellen MyTischtennis-Werten */
+.profile-player-columns,
+.profile-player-row { display:grid; grid-template-columns:42px minmax(0,1fr) 64px 64px; align-items:center; gap:8px; }
+.profile-player-columns { padding:8px 2px 6px; color:#8491a1; font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; }
+.profile-player-columns span:nth-child(3),
+.profile-player-columns span:nth-child(4) { text-align:center; }
+.profile-player-row { grid-template-columns:42px minmax(0,1fr) 64px 64px; }
+.profile-player-appearances { color:#30435a; text-align:center; font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; }
+.profile-player-balance { min-width:0; }
+@media (max-width:420px) {
+  .profile-player-columns,
+  .profile-player-row { grid-template-columns:36px minmax(0,1fr) 54px 54px; gap:5px; }
+  .profile-player-name { font-size:10px; }
+  .profile-player-appearances { font-size:11px; }
+  .profile-player-balance { padding:5px 4px; font-size:11px; }
+}

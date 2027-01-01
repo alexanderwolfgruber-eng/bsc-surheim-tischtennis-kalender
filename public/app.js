@@ -15,7 +15,11 @@ const state = {
   standings: {},
   standingsTeam: "herren1",
   standingsLoading: false,
-  profileTeam: "herren1"
+  profileTeam: "herren1",
+  profilePlayers: {},
+  profilePlayersLoading: false,
+  profilePlayersLoaded: false,
+  profilePlayersError: null
 };
 
 const $ = id => document.getElementById(id);
@@ -1819,29 +1823,34 @@ function getProfileFeed(id) {
   };
 }
 
-// Spieler und Einzelbilanzen aus den offiziellen MyTischtennis-Gesamtbilanzen 2026/27.
-// Die Reihenfolge folgt dem gemeldeten Rang innerhalb der Mannschaft.
-const PROFILE_PLAYERS = {
-  herren1: {
-    source: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_B_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/523893/mannschaft/3114154/BSC_Surheim/spielerbilanzen/gesamt",
-    players: [
-      { rank: "1.1", name: "Alexander Wolfgruber", appearances: 2, balance: "3:1" },
-      { rank: "1.2", name: "Martin Leppertinger", appearances: 2, balance: "3:1" },
-      { rank: "1.3", name: "Wolfgang Tauderer", appearances: 2, balance: "0:4" },
-      { rank: "1.4", name: "Wolfgang Haigermoser", appearances: 2, balance: "1:3" }
-    ]
-  },
-  herren2: {
-    source: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt",
-    players: [
-      { rank: "2.1", name: "Christian Atzmüller", appearances: 2, balance: "3:1" },
-      { rank: "2.2", name: "Alois Silberer", appearances: 2, balance: "0:4" },
-      { rank: "2.3", name: "Horst Rüdiger", appearances: 1, balance: "2:0" },
-      { rank: "2.4", name: "Martina Setzer", appearances: 2, balance: "0:4" },
-      { rank: "2.5", name: "Holger Klein", appearances: 1, balance: "0:2" }
-    ]
-  }
+// Quellen der automatisch geladenen Spielerbilanzen (nur Herren 1 + Herren 2).
+const PROFILE_PLAYER_SOURCES = {
+  herren1: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_B_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/523893/mannschaft/3114154/BSC_Surheim/spielerbilanzen/gesamt",
+  herren2: "https://www.mytischtennis.de/click-tt/ByTTV/26--27/ligen/Erwachsene_Bezirksklasse_D_Gruppe_8_%28Bayerischer_TTV_-_Oberbayern-Ost%29/gruppe/524212/mannschaft/3117444/BSC_Surheim_II/spielerbilanzen/gesamt"
 };
+
+async function loadProfilePlayers(force = false) {
+  if (state.profilePlayersLoading || (state.profilePlayersLoaded && !force)) return;
+  state.profilePlayersLoading = true;
+  state.profilePlayersError = null;
+  try {
+    const response = await fetch(`/api/player-balances${force ? "?refresh=1" : ""}`, {
+      headers: { "accept": "application/json" },
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    state.profilePlayers = payload.teams || {};
+    state.profilePlayersLoaded = true;
+  } catch (error) {
+    console.warn("Spielerbilanzen konnten nicht geladen werden:", error);
+    state.profilePlayersError = error.message || "Unbekannter Fehler";
+    state.profilePlayersLoaded = true;
+  } finally {
+    state.profilePlayersLoading = false;
+    if (state.page === "teams") renderTeamProfiles();
+  }
+}
 
 function renderTeamProfiles() {
   const list = $("team-profile-list");
@@ -1849,6 +1858,7 @@ function renderTeamProfiles() {
   if (!list || !detail) return;
 
   const ids = ["herren1", "herren2", "herren3", "jugend1", "jugend2"];
+  if (!state.profilePlayersLoaded && !state.profilePlayersLoading) loadProfilePlayers();
   const available = ids.filter(id => state.feeds.some(feed => feed.id === id) || state.events.some(event => event.sourceId === id));
   const teamIds = available.length ? available : ids;
 
@@ -1876,19 +1886,25 @@ function renderTeamProfiles() {
   const standing = state.standings[id];
   const bscRow = standing?.rows?.find(row => row.isBSC);
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
-  const playerData = PROFILE_PLAYERS[id];
-  const playersMarkup = playerData ? `
+  const playerData = state.profilePlayers[id];
+  const hasPlayerSource = Boolean(PROFILE_PLAYER_SOURCES[id]);
+  const playersMarkup = hasPlayerSource ? `
     <section class="profile-panel profile-players-panel">
       <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>Rangfolge 2026/27</span></div>
-      <div class="profile-player-list">
-        ${playerData.players.map(player => `<div class="profile-player-row">
-          <span class="profile-player-rank">${escapeHTML(player.rank)}</span>
-          <span class="profile-player-name">${escapeHTML(player.name)}<small>${player.appearances} ${player.appearances === 1 ? "Einsatz" : "Einsätze"}</small></span>
-          <strong class="profile-player-balance">${escapeHTML(player.balance)}</strong>
-        </div>`).join("")}
-      </div>
-      <p class="profile-player-note">Einzelbilanz (Siege:Niederlagen), sortiert nach dem offiziellen Rang der Mannschaft.</p>
-      <a class="profile-player-source" href="${escapeHTML(playerData.source)}" target="_blank" rel="noopener noreferrer">Quelle: MyTischtennis – Gesamtbilanz ↗</a>
+      ${playerData?.players?.length ? `
+        <div class="profile-player-columns"><span>Rang</span><span>Spieler</span><span>Einsätze</span><span>Gesamt</span></div>
+        <div class="profile-player-list">
+          ${playerData.players.map(player => `<div class="profile-player-row">
+            <span class="profile-player-rank">${escapeHTML(player.rank)}</span>
+            <span class="profile-player-name">${escapeHTML(player.name)}</span>
+            <span class="profile-player-appearances">${player.appearances == null ? "–" : player.appearances}</span>
+            <strong class="profile-player-balance">${player.balance == null ? "–" : escapeHTML(player.balance)}</strong>
+          </div>`).join("")}
+        </div>
+        <p class="profile-player-note">Automatisch aus der MyTischtennis-Gesamtbilanz geladen: ausschließlich „Einsätze“ und „Gesamt“.${playerData.stale ? " Die angezeigten Daten stammen aus dem letzten erfolgreichen Abruf." : ""}</p>
+        ${playerData.updatedAt ? `<p class="profile-player-note">Letzter Abruf: ${escapeHTML(new Date(playerData.updatedAt).toLocaleString("de-DE"))}</p>` : ""}
+      ` : `<p class="profile-muted">${state.profilePlayersLoading ? "Spielerbilanzen werden direkt bei MyTischtennis abgerufen …" : (playerData?.error || state.profilePlayersError || "Spielerbilanzen sind noch nicht verfügbar. Bitte später erneut versuchen.")}</p>`}
+      <a class="profile-player-source" href="${escapeHTML(PROFILE_PLAYER_SOURCES[id])}" target="_blank" rel="noopener noreferrer">Quelle: MyTischtennis – Gesamtbilanz ↗</a>
     </section>` : "";
 
   const resultMarkup = (event) => {
@@ -2097,7 +2113,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=8";
+modernStyles.href = "/modern.css?v=10";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();
