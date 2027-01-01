@@ -410,3 +410,31 @@ html[data-theme="dark"] #theme-toggle { background: rgba(255,255,255,.12); color
 .own-score.win { background: #15803d; }
 .own-score.loss { background: #dc2626; }
 .own-score.draw { background: #64748b; }
+
+.score-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 10px 0 0; font-size: 11px; }
+.score-legend .own-score { margin: 0 3px 0 0; font-style: normal; }
+.score-legend small { flex-basis: 100%; opacity: .7; }
+
+@media screen {
+  .bilanz-card {
+    display: grid; grid-template-columns: 34px 1fr auto; align-items: center;
+    gap: 4px 8px; margin-top: 6px; padding: 9px 10px;
+    border-radius: 12px; background: #f4f7fc;
+  }
+  .bilanz-rank {
+    grid-row: span 2; justify-self: start; min-width: 30px; padding: 4px 0;
+    border-radius: 8px; background: #2d4a7a; color: #fff;
+    font-size: 11px; font-weight: 800; text-align: center;
+  }
+  .bilanz-name { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+  .bilanz-score { font-size: 15px; font-weight: 800; text-align: right; white-space: nowrap; }
+  .bilanz-score .won { color: #15803d; }
+  .bilanz-score .lost { color: #dc2626; }
+  .bilanz-bar { grid-column: 2; height: 6px; border-radius: 99px; background: #f3a6a6; overflow: hidden; }
+  .bilanz-bar i { display: block; height: 100%; background: #22a06b; }
+  .bilanz-quote { grid-column: 3; font-size: 10px; opacity: .7; text-align: right; }
+  html[data-theme="dark"] .bilanz-card { background: #1c263a; }
+  html[data-theme="dark"] .bilanz-score .won { color: #4ade80; }
+  html[data-theme="dark"] .bilanz-score .lost { color: #f87171; }
+  html[data-theme="dark"] .bilanz-bar { background: #7f3a44; }
+}

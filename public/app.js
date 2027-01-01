@@ -2115,12 +2115,26 @@ function renderTeamProfiles() {
     : "";
   const standing = state.standings[dataKey];
   const standingsRows = Array.isArray(standing?.rows) ? standing.rows : [];
-  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}${row.isBSC ? "" : opponentScores(id, round, row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
+  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}${row.isBSC ? "" : opponentScores(id, round, row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div><p class="score-legend"><span><i class="own-score win">8</i> Sieg</span><span><i class="own-score loss">3</i> Niederlage</span><span><i class="own-score draw">5</i> Unentschieden</span><small>Zahl = unsere Punkte gegen diesen Gegner</small></p>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
   const playerData = state.profilePlayers[dataKey];
   const singles = playerData?.players || [];
   const doubles = playerData?.doubles || [];
-  const bilanzRow = (rank, name, balance) => `<div class="bilanz-row"><span>${escapeHTML(rank)}</span><span>${escapeHTML(name)}</span><strong>${escapeHTML(balance || "–")}</strong></div>`;
+  const bilanzRow = (rank, name, balance) => {
+    const [wins, losses] = String(balance || "").split(":").map(Number);
+    const games = wins + losses;
+    const quote = games ? Math.round(wins / games * 100) : null;
+
+    return `<div class="bilanz-card">
+      <span class="bilanz-rank">${escapeHTML(rank)}</span>
+      <span class="bilanz-name">${escapeHTML(name)}</span>
+      ${quote === null
+        ? `<span class="bilanz-score">${escapeHTML(balance || "–")}</span>`
+        : `<span class="bilanz-score"><b class="won">${wins}</b>:<b class="lost">${losses}</b></span>
+           <span class="bilanz-bar" title="${quote} % gewonnen"><i style="width:${quote}%"></i></span>
+           <span class="bilanz-quote">${quote} %</span>`}
+    </div>`;
+  };
   const bilanzMarkup = singles.length
     ? `<h4 class="bilanz-title">Einzel</h4>
        ${singles.map(p => bilanzRow(p.rank, p.name, p.balance)).join("")}
