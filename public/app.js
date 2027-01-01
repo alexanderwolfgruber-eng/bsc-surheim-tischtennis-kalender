@@ -1891,19 +1891,35 @@ function renderTeamProfiles() {
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
   const playerData = state.profilePlayers[id];
   const hasPlayerSource = Boolean(PROFILE_PLAYER_SOURCES[id]);
+  const rankedPlayers = (playerData?.players || []).map(player => {
+    const match = String(player.balance || "").match(/^(\d+)\s*:\s*(\d+)$/);
+    const wins = match ? Number(match[1]) : -1;
+    const losses = match ? Number(match[2]) : -1;
+    const total = wins >= 0 ? wins + losses : 0;
+    return { ...player, wins, losses, total, rate: total ? wins / total : -1, difference: wins - losses };
+  }).sort((a, b) => b.rate - a.rate || (b.appearances || 0) - (a.appearances || 0) || b.difference - a.difference || a.name.localeCompare(b.name, "de"));
+  let previousPerformance = null;
+  let currentPlace = 0;
+  rankedPlayers.forEach((player, index) => {
+    const performance = `${player.rate}|${player.appearances}|${player.difference}`;
+    if (performance !== previousPerformance) currentPlace = index + 1;
+    player.place = currentPlace;
+    previousPerformance = performance;
+  });
   const playersMarkup = hasPlayerSource ? `
     <section class="profile-panel profile-players-panel">
       <div class="profile-panel-heading"><h3>Spieler &amp; Einzelbilanzen</h3><span>${escapeHTML(playerData?.rankLabel || "Rangfolge 2026/27")}</span></div>
-      ${playerData?.players?.length ? `
-        <div class="profile-player-columns"><span>Rang</span><span>Spieler</span><span>Einsätze</span><span>Gesamt</span></div>
+      ${rankedPlayers.length ? `
+        <div class="profile-player-columns"><span>Platz</span><span>Spieler</span><span>Einsätze</span><span>Gesamt</span></div>
         <div class="profile-player-list">
-          ${playerData.players.map(player => `<div class="profile-player-row">
-            <span class="profile-player-rank">${escapeHTML(player.rank)}</span>
+          ${rankedPlayers.map(player => `<div class="profile-player-row${player.place <= 3 ? ` is-top-${player.place}` : ""}">
+            <span class="profile-player-place">${player.place <= 3 ? ["🥇", "🥈", "🥉"][player.place - 1] : `${player.place}.`}</span>
             <span class="profile-player-name">${escapeHTML(player.name)}</span>
             <span class="profile-player-appearances">${player.appearances == null ? "–" : player.appearances}</span>
             <strong class="profile-player-balance">${player.balance == null ? "–" : escapeHTML(player.balance)}</strong>
           </div>`).join("")}
         </div>
+        <p class="profile-player-note">Sortiert nach Siegquote (Siege ÷ alle Einzel); bei Gleichstand entscheiden Einsätze und Bilanzdifferenz. Die ersten drei Plätze sind hervorgehoben. Die offizielle Rangnummer wird nicht angezeigt.</p>
         <p class="profile-player-note">Automatisch aus der MyTischtennis-Gesamtbilanz geladen: ausschließlich „Einsätze“ und „Gesamt“.${playerData.stale ? " Die angezeigten Daten stammen aus dem letzten erfolgreichen Abruf." : ""}</p>
         ${playerData.updatedAt ? `<p class="profile-player-note">Letzter Abruf: ${escapeHTML(new Date(playerData.updatedAt).toLocaleString("de-DE"))}</p>` : ""}
       ` : `<p class="profile-muted">${state.profilePlayersLoading ? "Spielerbilanzen werden direkt bei MyTischtennis abgerufen …" : (playerData?.error || state.profilePlayersError || "Spielerbilanzen sind noch nicht verfügbar. Bitte später erneut versuchen.")}</p>`}
