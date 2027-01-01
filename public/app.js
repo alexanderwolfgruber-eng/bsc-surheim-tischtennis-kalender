@@ -499,7 +499,6 @@ function setPage(page) {
   $("overview-page").hidden = page !== "overview";
   $("appointments-page").hidden = page !== "appointments";
   $("calendar-page").hidden = page !== "calendar";
-  $("standings-page").hidden = page !== "standings";
   $("teams-page").hidden = page !== "teams";
 
   document.querySelectorAll(".nav-item").forEach(button => {
@@ -513,7 +512,6 @@ function setPage(page) {
     overview: "Überblick",
     appointments: "Termine",
     calendar: "Kalender",
-    standings: "Tabellen",
     teams: "Mannschaften"
   };
 
@@ -521,7 +519,7 @@ function setPage(page) {
 
   render();
 
-  if (page === "standings" || page === "teams") {
+  if (page === "teams") {
     if (!Object.keys(state.standings).length) loadStandings();
   }
 
@@ -1888,6 +1886,8 @@ function renderTeamProfiles() {
   const upcoming = sortEvents(all.filter(event => getEventStart(event) && getEventStart(event) >= startOfToday())).slice(0, 5);
   const standing = state.standings[id];
   const bscRow = standing?.rows?.find(row => row.isBSC);
+  const standingsRows = Array.isArray(standing?.rows) ? standing.rows : [];
+  const standingsTable = standingsRows.length ? `<div class="standings-table-wrap profile-standings-table-wrap"><table class="standings-table profile-standings-table"><thead><tr><th>Pl.</th><th>Mannschaft</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Spiele</th><th>Punkte</th></tr></thead><tbody>${standingsRows.map(row => `<tr class="${row.isBSC ? "bsc-row" : ""}"><td class="rank">${escapeStanding(row.rank)}</td><td class="club-name">${escapeStanding(row.team)}</td><td>${escapeStanding(row.played)}</td><td>${escapeStanding(row.wins)}</td><td>${escapeStanding(row.draws)}</td><td>${escapeStanding(row.losses)}</td><td>${escapeStanding(row.matches)}</td><td class="points">${escapeStanding(row.points)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="profile-muted">${state.standingsLoading ? "Tabellendaten werden geladen …" : (standing?.error || state.standingsError || "Die vollständige Tabelle ist aktuell nicht verfügbar.")}</p>`;
   const rate = stats.games ? Math.round((stats.wins / stats.games) * 100) : 0;
   const playerData = state.profilePlayers[id];
   const hasPlayerSource = Boolean(PROFILE_PLAYER_SOURCES[id]);
@@ -1954,7 +1954,10 @@ function renderTeamProfiles() {
     </section>
     <div class="profile-two-col">
       <section class="profile-panel"><div class="profile-panel-heading"><h3>Tabellenstand</h3><span>2026/27</span></div>
-        ${bscRow ? `<div class="profile-rank"><strong>${escapeHTML(bscRow.rank)}.</strong><div><b>${escapeHTML(bscRow.team || feed.name)}</b><small>${escapeHTML(bscRow.points || "–")} Punkte · ${escapeHTML(bscRow.played || stats.games)} Spiele</small></div></div>` : `<p class="profile-muted">Der Tabellenplatz ist aktuell nicht verfügbar. Die vollständige Tabelle findest du unter „Tabellen“.</p>`}
+        ${bscRow ? `<div class="profile-rank"><strong>${escapeHTML(bscRow.rank)}.</strong><div><b>${escapeHTML(bscRow.team || feed.name)}</b><small>${escapeHTML(bscRow.points || "–")} Punkte · ${escapeHTML(bscRow.played || stats.games)} Spiele</small></div></div>` : `<p class="profile-muted">Der Tabellenplatz ist aktuell nicht verfügbar. Die vollständige Tabelle steht rechts daneben.</p>`}
+      </section>
+      <section class="profile-panel profile-full-standings-panel"><div class="profile-panel-heading"><h3>Ligatabelle</h3><span>${standing?.updatedAt ? `Stand ${escapeHTML(new Intl.DateTimeFormat("de-DE", { dateStyle: "short" }).format(new Date(standing.updatedAt)))}` : "2026/27"}</span></div>
+        ${standingsTable}
       </section>
     </div>
     ${playersMarkup}
@@ -1967,16 +1970,8 @@ function renderTeamProfiles() {
 }
 
 /* =========================================
-   TABELLEN
+   LIGATABELLEN IN DEN TEAMPROFILEN
    ========================================= */
-
-const STANDING_TEAM_NAMES = {
-  herren1: "Herren 1",
-  herren2: "Herren 2",
-  herren3: "Herren 3",
-  jugend1: "Jugend 1",
-  jugend2: "Jugend 2"
-};
 
 function escapeStanding(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -1985,98 +1980,22 @@ function escapeStanding(value) {
   })[char]);
 }
 
-function renderStandings() {
-  const team = state.standings[state.standingsTeam];
-  const content = $("standings-content");
-  if (!team) {
-    content.innerHTML = "";
-    return;
-  }
-
-  const rows = Array.isArray(team.rows) ? team.rows : [];
-  if (!rows.length) {
-    content.innerHTML = `<div class="standings-empty">Für ${escapeStanding(STANDING_TEAM_NAMES[state.standingsTeam])} liegen derzeit keine Tabellendaten vor.</div>`;
-    return;
-  }
-
-  content.innerHTML = `
-    <div class="standings-table-wrap">
-      <table class="standings-table">
-        <thead><tr>
-          <th>Pl.</th><th>Mannschaft</th><th>Sp.</th>
-          <th>S</th><th>U</th><th>N</th><th>Spiele</th><th>Punkte</th>
-        </tr></thead>
-        <tbody>
-          ${rows.map(row => `
-            <tr class="${row.isBSC ? "bsc-row" : ""}">
-              <td class="rank">${escapeStanding(row.rank)}</td>
-              <td class="club-name">${escapeStanding(row.team)}</td>
-              <td>${escapeStanding(row.played)}</td>
-              <td>${escapeStanding(row.wins)}</td>
-              <td>${escapeStanding(row.draws)}</td>
-              <td>${escapeStanding(row.losses)}</td>
-              <td>${escapeStanding(row.matches)}</td>
-              <td class="points">${escapeStanding(row.points)}</td>
-            </tr>`).join("")}
-        </tbody>
-      </table>
-    </div>`;
-}
-
 async function loadStandings(force = false) {
   if (state.standingsLoading) return;
-  const teamSelect = $("standings-team");
-  if (teamSelect) state.standingsTeam = teamSelect.value || state.standingsTeam;
-
   state.standingsLoading = true;
-  $("standings-refresh").disabled = true;
-  $("standings-status").textContent = "Tabellendaten werden geladen …";
-
+  if (state.page === "teams") renderTeamProfiles();
   try {
-    const response = await fetch(`/api/standings${force ? "?refresh=1" : ""}`, {
-      cache: "no-store"
-    });
+    const response = await fetch(`/api/standings${force ? "?refresh=1" : ""}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`Serverfehler ${response.status}`);
     const data = await response.json();
     state.standings = data.teams || {};
-
-    const selected = state.standings[state.standingsTeam];
-    if (selected?.error) {
-      $("standings-status").textContent =
-        `${selected.stale ? "Gespeicherter Tabellenstand" : "Tabelle derzeit nicht verfügbar"} · ${selected.error}`;
-    } else if (selected?.updatedAt) {
-      $("standings-status").textContent =
-        `${selected.stale ? "Letzter gespeicherter Stand" : "Aktualisiert"}: ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" }).format(new Date(selected.updatedAt))}`;
-    } else {
-      $("standings-status").textContent = "Noch keine Tabellendaten verfügbar.";
-    }
-    renderStandings();
-    if (state.page === "teams") renderTeamProfiles();
   } catch (error) {
-    $("standings-status").textContent = `Tabellen konnten nicht geladen werden: ${error.message}`;
-    renderStandings();
-    if (state.page === "teams") renderTeamProfiles();
+    state.standingsError = error.message || "Tabellen konnten nicht geladen werden.";
   } finally {
     state.standingsLoading = false;
-    $("standings-refresh").disabled = false;
+    if (state.page === "teams") renderTeamProfiles();
   }
 }
-
-$("standings-team").addEventListener("change", () => {
-  state.standingsTeam = $("standings-team").value;
-  renderStandings();
-  const current = state.standings[state.standingsTeam];
-  if (!current) loadStandings();
-  else {
-    $("standings-status").textContent = current.error
-      ? `Gespeicherter Stand · ${current.error}`
-      : current.updatedAt
-        ? `Aktualisiert: ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" }).format(new Date(current.updatedAt))}`
-        : "Noch keine Tabellendaten verfügbar.";
-  }
-});
-
-$("standings-refresh").addEventListener("click", () => loadStandings(true));
 
 /* =========================================
    RENDER-STEUERUNG
@@ -2098,10 +2017,6 @@ function render() {
 
   if (state.page === "calendar") {
     renderMonth();
-  }
-
-  if (state.page === "standings") {
-    renderStandings();
   }
 
   if (state.page === "teams") {
@@ -2127,7 +2042,7 @@ if (window.self !== window.top) {
 
 const modernStyles = document.createElement("link");
 modernStyles.rel = "stylesheet";
-modernStyles.href = "/modern.css?v=10";
+modernStyles.href = "/modern.css?v=11";
 document.head.appendChild(modernStyles);
 
 renderAppointmentFilter();

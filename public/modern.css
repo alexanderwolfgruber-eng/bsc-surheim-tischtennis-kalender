@@ -910,3 +910,15 @@
   .profile-player-appearances { font-size:10px; }
   .profile-player-balance { padding:5px 3px; font-size:10px; }
 }
+
+
+/* Ligatabelle direkt im jeweiligen Mannschaftsprofil */
+.profile-full-standings-panel { min-width:0; }
+.profile-standings-table-wrap { width:100%; overflow-x:auto; overscroll-behavior-x:contain; }
+.profile-standings-table { width:100%; min-width:520px; border-collapse:collapse; }
+.profile-standings-table th, .profile-standings-table td { white-space:nowrap; }
+.profile-standings-table td.club-name { white-space:normal; min-width:120px; }
+@media (max-width: 700px) {
+  .profile-two-col { grid-template-columns:1fr; }
+  .profile-standings-table { min-width:540px; }
+}

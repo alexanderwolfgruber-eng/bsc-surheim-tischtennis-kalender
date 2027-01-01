@@ -126,24 +126,6 @@
         <div id="calendar-grid" class="calendar-grid"></div>
       </section>
 
-      <!-- TABELLEN -->
-      <section id="standings-page" class="page" hidden>
-        <div class="standings-toolbar">
-          <label for="standings-team">Mannschaft</label>
-          <select id="standings-team" class="standings-select">
-            <option value="herren1">Herren 1</option>
-            <option value="herren2">Herren 2</option>
-            <option value="herren3">Herren 3</option>
-            <option value="jugend1">Jugend 1</option>
-            <option value="jugend2">Jugend 2</option>
-          </select>
-          <button id="standings-refresh" class="text-button">↻ Tabelle aktualisieren</button>
-        </div>
-        <div id="standings-status" class="standings-status">Tabellen werden geladen …</div>
-        <div id="standings-content" class="standings-content"></div>
-        <p class="standings-source">Datenquelle: myTischtennis / click-TT</p>
-      </section>
-
       <!-- MANNSCHAFTSPROFILE -->
       <section id="teams-page" class="page" hidden>
         <div class="section-heading profile-page-heading">
@@ -180,15 +162,12 @@
     <button class="nav-item" data-page="calendar">
       <span class="nav-icon">▣</span><span>Kalender</span>
     </button>
-    <button class="nav-item" data-page="standings">
-      <span class="nav-icon">▤</span><span>Tabellen</span>
-    </button>
     <button class="nav-item" data-page="teams">
       <span class="nav-icon">♟</span><span>Teams</span>
     </button>
   </nav>
 
-  <script src="/app.js?v=25"></script>
+  <script src="/app.js?v=26"></script>
 
   <!-- AUTOMATISCHE HÖHENÜBERMITTLUNG -->
   <script>
