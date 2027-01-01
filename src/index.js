@@ -27,7 +27,7 @@ const FEEDS = [
 const CLUB_ID = "416087";
 const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
-const VERSION = 5;
+const VERSION = 6;
 
 const REFRESH_INTERVAL = 6 * 60 * 60 * 1000 - 60000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
@@ -176,7 +176,7 @@ function toEvent(meeting, feed) {
       [place.zip, place.city].filter(Boolean).join(" ")
     ].filter(Boolean).join(", "),
     start: start.toISOString(),
-    end: new Date(start.getTime() + 3 * 60 * 60 * 1000).toISOString(),
+    end: new Date(start.getTime() + 2 * 60 * 60 * 1000).toISOString(),
     allDay: false,
     result: done && hasScore
       ? `${meeting.matches_won}:${meeting.matches_lost}`
@@ -765,6 +765,36 @@ async function getPlayerBalances(env, force = false) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // TEST – nach der Prüfung wieder entfernen
+    if (url.pathname === "/api/test-html") {
+      const base =
+        "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim";
+      const pages = {
+        spielplan: `${base}/spielplan?date_start=2026-08-03&date_end=2027-05-31`,
+        bilanzen: `${base}/bilanzen/gesamt`,
+        mannschaften: `${base}/mannschaften`
+      };
+      const out = {};
+
+      for (const [name, target] of Object.entries(pages)) {
+        const r = await fetch(target);
+        const html = await r.text();
+        out[name] = {
+          status: r.status,
+          length: html.length,
+          pruefseite: html.includes("<title>Verifizierung"),
+          daten: html.includes("__remixContext"),
+          tabellen: (html.match(/<table/g) || []).length,
+          ligaLinks: [...new Set(
+            html.match(/[^"]*\/gruppe\/\d+\/tabelle[^"]*/g) || []
+          )].slice(0, 8)
+        };
+        if (out[name].pruefseite || r.status === 429) break;
+      }
+
+      return json(out);
+    }
 
     if (url.pathname === "/api/feeds") {
       return json(
