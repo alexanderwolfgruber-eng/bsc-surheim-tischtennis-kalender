@@ -10,7 +10,15 @@
   <title>BSC Surheim – Tischtennis</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/modern.css?v=18">
-  <link rel="stylesheet" href="/modern%202.css">
+  <link rel="stylesheet" href="/theme.css?v=1">
+  <script>
+    (function () {
+      var saved;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" href="/icon-192.png">
   <link rel="manifest" href="/manifest.json">
@@ -27,7 +35,10 @@
           <p class="muted" id="event-count">Kalender wird geladen …</p>
           <p class="data-stand" id="data-stand"></p>
         </div>
-        <img class="logo" src="/icon-192.png" alt="Logo BSC Surheim Tischtennis">
+        <div class="heading-tools">
+          <button type="button" id="theme-toggle" aria-label="Hell oder dunkel umschalten"></button>
+          <img class="logo" src="/icon-192.png" alt="Logo BSC Surheim Tischtennis">
+        </div>
       </header>
 
       <!-- ÜBERBLICK -->
@@ -161,7 +172,7 @@
     </button>
   </nav>
 
-  <script src="/app.js?v=32"></script>
+  <script src="/app.js?v=33"></script>
 
   <!-- AUTOMATISCHE HÖHENÜBERMITTLUNG -->
   <script>

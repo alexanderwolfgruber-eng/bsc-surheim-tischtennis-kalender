@@ -3,6 +3,14 @@
    BSC SURHEIM – SPIELPLAN & ÜBERBLICK
    ========================================= */
 
+/* Einstellungen auf diesem Gerät merken */
+function readSetting(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeSetting(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* privater Modus */ }
+}
+
 const state = {
   events: [],
   feeds: [],
@@ -15,7 +23,7 @@ const state = {
   standings: {},
   standingsTeam: "herren1",
   standingsLoading: false,
-  profileTeam: "herren1",
+  profileTeam: readSetting("team") || "herren1",
   profileRound: "rr",
   profileResults: 3,
   profilePlayers: {},
@@ -832,7 +840,7 @@ function renderWeekOverview() {
     const time = getEventTimeLabel(e);
 
     return `
-      <article class="week-event">
+      <article class="week-event" role="button" tabindex="0" data-event-id="${escapeHTML(e.id)}">
         <div
           class="week-color"
           style="--event-color:${escapeHTML(e.color || "#94a3b8")}"
@@ -1594,6 +1602,57 @@ document.addEventListener("keydown", event => {
 });
 
 /* =========================================
+   BEDIENUNG: DUNKELMODUS, WISCHEN, ANTIPPEN
+   ========================================= */
+
+function showTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("theme-toggle").textContent = dark ? "☀" : "☾";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#0b1120" : "#ffffff";
+}
+
+$("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  writeSetting("theme", next);
+  showTheme();
+});
+showTheme();
+
+/* Im Monatskalender wischen = Monat wechseln */
+let swipeStart = null;
+$("calendar-grid").addEventListener("touchstart", event => {
+  swipeStart = event.touches[0];
+}, { passive: true });
+$("calendar-grid").addEventListener("touchend", event => {
+  if (!swipeStart) return;
+  const x = event.changedTouches[0].clientX - swipeStart.clientX;
+  const y = event.changedTouches[0].clientY - swipeStart.clientY;
+  swipeStart = null;
+  if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 1.5) {
+    $(x < 0 ? "next" : "prev").click();
+  }
+}, { passive: true });
+
+/* "Diese Woche": Antippen öffnet die Details */
+function openWeekEvent(target) {
+  const card = target.closest("[data-event-id]");
+  const found = card && state.events.find(e => String(e.id) === card.dataset.eventId);
+  if (found) openEventDetails(found);
+}
+$("week-events").addEventListener("click", event => openWeekEvent(event.target));
+$("week-events").addEventListener("keydown", event => {
+  if (event.key === "Enter") openWeekEvent(event.target);
+});
+
+/* Beim Zurückkehren zur Seite neue Daten holen */
+let hiddenSince = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenSince = Date.now();
+  else if (hiddenSince && Date.now() - hiddenSince > 15 * 60 * 1000) load();
+});
+
+/* =========================================
    MONATSNAVIGATION
    ========================================= */
 
@@ -1842,6 +1901,7 @@ function renderTeamProfiles() {
 
   list.querySelectorAll("[data-profile-team]").forEach(button => button.addEventListener("click", () => {
     state.profileTeam = button.dataset.profileTeam;
+    writeSetting("team", state.profileTeam);
     state.profileResults = 3;
     renderTeamProfiles();
   }));
