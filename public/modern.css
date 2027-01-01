@@ -922,3 +922,36 @@
   .profile-two-col { grid-template-columns:1fr; }
   .profile-standings-table { min-width:540px; }
 }
+
+
+/* Ligatabelle in den Mannschaftsprofilen – Blautöne, kompakt */
+@media screen {
+  #team-profile-detail .profile-standings-table-wrap {
+    overflow-x: auto; border: 1px solid #d6e0f0; border-radius: 10px; background: #fff;
+  }
+  #team-profile-detail table.profile-standings-table {
+    width: 100% !important; min-width: 0 !important; margin: 0;
+    border-collapse: collapse; table-layout: auto; font-size: 13px; color: #172b4d;
+  }
+  #team-profile-detail table.profile-standings-table th {
+    padding: 8px 6px !important; background: #2d4a7a !important; color: #fff !important;
+    font-size: 11px; font-weight: 700; text-align: center;
+  }
+  #team-profile-detail table.profile-standings-table td {
+    padding: 8px 6px !important; background: #fff; border-bottom: 1px solid #e3eaf5;
+    text-align: center;
+  }
+  #team-profile-detail table.profile-standings-table tbody tr:nth-child(even) td { background: #f2f6fc; }
+  #team-profile-detail table.profile-standings-table th:nth-child(2), #team-profile-detail table.profile-standings-table td.club-name {
+    text-align: left; white-space: normal; overflow-wrap: anywhere;
+  }
+  #team-profile-detail table.profile-standings-table td.points { font-weight: 800; white-space: nowrap; }
+  #team-profile-detail table.profile-standings-table tbody tr.bsc-row td { background: #d9e6fb !important; font-weight: 800; }
+  #team-profile-detail table.profile-standings-table tbody tr.bsc-row td:first-child { box-shadow: inset 3px 0 0 #2563eb; }
+}
+
+@media screen and (max-width: 600px) {
+  #team-profile-detail table.profile-standings-table { font-size: 11px; }
+  #team-profile-detail table.profile-standings-table th { padding: 6px 3px !important; font-size: 9px; }
+  #team-profile-detail table.profile-standings-table td { padding: 6px 3px !important; }
+}
