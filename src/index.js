@@ -29,9 +29,9 @@ const CACHE_KEY = "bsc-calendar-events-v1";
 const LOCK_KEY = "bsc-calendar-refresh-lock";
 const VERSION = 8;
 
-const REFRESH_INTERVAL = 2 * 60 * 60 * 1000 - 60000;
+const REFRESH_INTERVAL = 11 * 60 * 60 * 1000;
 const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
-const VERIFY_DELAY = 12 * 60 * 60 * 1000;
+const VERIFY_DELAY = 11 * 60 * 60 * 1000;
 const LOCK_DURATION = 120;
 
 const SCHEDULE_URL =
@@ -215,7 +215,7 @@ async function loadPeriod([from, to]) {
     // Verifizierungsseite: nicht weiter anfragen, sondern pausieren
     if (target?.startsWith("/verify")) {
       const blocked = new Error(
-        "myTischtennis verlangt eine Verifizierung. Neuer Versuch in 12 Stunden."
+        "myTischtennis verlangt eine Verifizierung. Neuer Versuch beim nächsten geplanten Abruf."
       );
       blocked.retryAfter = Date.now() + VERIFY_DELAY;
       throw blocked;
@@ -395,7 +395,7 @@ async function safeRefresh(env) {
    ========================================= */
 
 const STANDINGS_CACHE_KEY = "bsc-calendar-standings-v2";
-const STANDINGS_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
+const STANDINGS_REFRESH_INTERVAL = 11 * 60 * 60 * 1000;
 
 const STANDING_FEEDS = [
   {
@@ -623,7 +623,7 @@ async function getStandings(env, force = false) {
    ========================================= */
 
 const PLAYER_BALANCES_CACHE_KEY = "bsc-calendar-player-balances-v6";
-const PLAYER_BALANCES_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
+const PLAYER_BALANCES_REFRESH_INTERVAL = 11 * 60 * 60 * 1000;
 
 const PLAYER_BALANCE_FEEDS = [
   {
@@ -950,6 +950,12 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
+    // Cron läuft in UTC: nur 10:00 und 22:00 Uhr deutscher Zeit ausführen
+    const [hour, minute] = new Intl.DateTimeFormat("de-DE", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin"
+    }).format(controller.scheduledTime).split(":").map(Number);
+    if (!((hour === 10 || hour === 22) && minute === 0)) return;
+
     ctx.waitUntil(safeRefresh(env));
   }
 };
