@@ -1915,7 +1915,16 @@ function showDataStand(data) {
     .map(feed => new Date(feed.lastSuccessAt).getTime());
   const time = times.length ? Math.min(...times) : Date.parse(data.updatedAt);
 
-  const label = Number.isNaN(time)
+  const until = data.resultsUntil
+    ? new Intl.DateTimeFormat("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        timeZone: "Europe/Berlin"
+      }).format(new Date(data.resultsUntil))
+    : null;
+
+  const label = until
+    ? `Ergebnisse bis ${until}`
+    : Number.isNaN(time)
     ? ""
     : `Stand: ${new Intl.DateTimeFormat("de-DE", {
         day: "2-digit", month: "2-digit",
