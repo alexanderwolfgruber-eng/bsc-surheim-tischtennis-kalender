@@ -297,6 +297,9 @@ async function refreshCalendar(env, previous) {
         e.start.slice(0, 10) >= from && e.start.slice(0, 10) <= to
       )
     );
+    // Laufende Halbserie zuerst, damit eine Sperre sie nicht verdrängt
+    const today = new Date().toISOString().slice(0, 10);
+    periods.sort((a, b) => (a[1] < today) - (b[1] < today));
     schedule = await loadSchedule(periods);
     retryAfter = schedule.retryAfter;
   }
