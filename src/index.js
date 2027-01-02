@@ -2,7 +2,7 @@ import ICAL from "ical.js";
 
 /* =========================================
    BSC SURHEIM – KALENDER BACKEND
-   Spiele + Ergebnisse: Vereinsspielplan (1 Abruf)
+   Spiele + Ergebnisse: public/spielplan.csv (Export aus myTischtennis)
    Allgemeine Termine: iCloud
    ========================================= */
 
@@ -34,6 +34,9 @@ const RATE_LIMIT_DELAY = 6 * 60 * 60 * 1000;
 const VERIFY_DELAY = 11 * 60 * 60 * 1000;
 const LOCK_DURATION = 120;
 
+// false = Spielplan nicht automatisch abrufen, nur die CSV-Datei nutzen
+const AUTO_SCHEDULE = false;
+
 const SCHEDULE_URL =
   "https://www.mytischtennis.de/click-tt/ByTTV/26--27/verein/416087/BSC_Surheim/spielplan";
 const ROUTE_ID =
@@ -53,6 +56,126 @@ const json = (data, status = 200) =>
       "cache-control": "no-store"
     }
   });
+
+/* =========================================
+   VEREINSSPIELPLAN AUS DER CSV-DATEI
+   ========================================= */
+
+// "15.09.2026 19:45" (deutsche Zeit) in einen Zeitpunkt umrechnen
+function berlinDate(value) {
+  const m = String(value).match(/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d)/);
+  if (!m) return null;
+  const wall = Date.UTC(+m[3], m[2] - 1, +m[1], +m[4], +m[5]);
+  const zone = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23"
+  });
+  const summer = Number(zone.format(wall - 2 * 3600000)) === +m[4];
+  return new Date(wall - (summer ? 2 : 1) * 3600000);
+}
+
+// Der Export ist Windows-1252, neu gespeicherte Dateien evtl. UTF-8
+function decodeCsv(buffer) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    return Array.from(new Uint8Array(buffer), b => String.fromCharCode(b)).join("");
+  }
+}
+
+function parseSchedule(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
+  const head = (lines.shift() || "").split(";");
+  if (head[0] !== "Termin") return [];
+
+  return lines.map(line => {
+    const cells = line.split(";");
+    const row = Object.fromEntries(head.map((name, i) => [name, cells[i] || ""]));
+
+    const home = row.HeimVereinNr === CLUB_ID;
+    const side = home ? "Heim" : "Gast";
+    if (!home && row.GastVereinNr !== CLUB_ID) return null;
+    if ([row.HeimMannschaft, row.GastMannschaft].includes("spielfrei")) return null;
+
+    const youth = row[`${side}MannschaftAltersklasse`].startsWith("Jugend");
+    const number = Number(row[`${side}MannschaftNr`]);
+    const feed = FEEDS.find(f => f.youth === youth && f.number === number);
+    const start = berlinDate(row.Termin);
+    if (!feed || !start) return null;
+
+    const cup = row.Meisterschaft.includes("Pokal");
+    const month = Number(row.Termin.slice(3, 5));
+    const round = !youth ? null : month >= 8 ? "vr" : "rr";
+    // "Bezirksklasse B Erwachsene" kurz als "BK B"
+    const league = cup
+      ? "Pokal"
+      : row.Liga.replace(/^Bezirksklasse (\w).*$/, "BK $1");
+    const played =
+      /^\d+$/.test(row.SpieleHeim) && /^\d+$/.test(row.SpieleGast) &&
+      Number(row.SpieleHeim) + Number(row.SpieleGast) > 0;
+
+    return {
+      id: `csv-${feed.id}-${cup ? "p" : row.Runde}-${row.HeimVereinNr}-${row.HeimMannschaftNr}-${row.GastVereinNr}-${row.GastMannschaftNr}`,
+      sourceId: feed.id,
+      source: round
+        ? `${feed.name} · ${round === "vr" ? "Vorrunde" : "Rückrunde"}`
+        : feed.name,
+      round,
+      reportUrl: null,
+      provider: feed.provider,
+      color: feed.color,
+      title: `${row.HeimMannschaft.replace(/\s+/g, " ")} vs ${row.GastMannschaft.replace(/\s+/g, " ")} (${league}${round ? ` · ${round === "vr" ? "Vorr." : "Rückr."}` : ""})`,
+      description: row.Staffel,
+      location: [
+        row.HalleName,
+        row.HalleStrasse,
+        `${row.HallePLZ} ${row.HalleOrt}`.trim()
+      ].filter(Boolean).join(", "),
+      start: start.toISOString(),
+      end: new Date(start.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+      allDay: false,
+      result: played ? `${row.SpieleHeim}:${row.SpieleGast}` : null
+    };
+  }).filter(Boolean);
+}
+
+// Spiele aus der CSV-Datei ersetzen die gespeicherten Spiele
+async function withSchedule(env, data) {
+  let matches = [];
+
+  try {
+    const response = await env.ASSETS.fetch("https://assets.local/spielplan.csv");
+    if (response.ok) matches = parseSchedule(decodeCsv(await response.arrayBuffer()));
+  } catch (error) {
+    console.warn("spielplan.csv nicht lesbar:", error);
+  }
+
+  if (!matches.length) return data;
+
+  const teams = new Set(matches.map(e => e.sourceId));
+
+  // Bereits bekannte Links zu Spielberichten übernehmen
+  const day = e => `${e.sourceId}-${e.start.slice(0, 10)}`;
+  const reports = new Map(
+    (data.events || []).filter(e => e.reportUrl).map(e => [day(e), e.reportUrl])
+  );
+  matches.forEach(e => { if (e.result) e.reportUrl = reports.get(day(e)) || null; });
+
+  return {
+    ...data,
+    resultsUntil: matches.filter(e => e.result).map(e => e.start).sort().pop() || null,
+    events: [...(data.events || []).filter(e => !teams.has(e.sourceId)), ...matches],
+    feeds: FEEDS.map(({ id, name, color, provider }) => {
+      const old = (data.feeds || []).find(f => f.id === id) || {};
+      return teams.has(id)
+        ? {
+            id, name, color, provider,
+            count: matches.filter(e => e.sourceId === id).length,
+            stale: false, error: null, lastSuccessAt: null
+          }
+        : { ...old, id, name, color, provider };
+    })
+  };
+}
 
 /* =========================================
    ICS EINLESEN
@@ -283,7 +406,9 @@ async function refreshCalendar(env, previous) {
   let schedule = { events: [], loaded: [], error: null };
   let retryAfter = previous?.retryAfter || 0;
 
-  if (retryAfter > Date.now()) {
+  if (!AUTO_SCHEDULE) {
+    // Spiele kommen aus der CSV-Datei
+  } else if (retryAfter > Date.now()) {
     schedule.error = "Pause, weil myTischtennis Anfragen bremst.";
   } else {
     // Abgeschlossene Halbserie nach 14 Tagen nicht mehr neu abrufen
@@ -867,7 +992,8 @@ async function getPlayerBalances(env, force = false) {
 
 async function eventDownload(env, id) {
   const raw = await env.CALENDAR_CACHE.get(CACHE_KEY);
-  const event = raw && JSON.parse(raw).events.find(e => e.id === id);
+  const data = await withSchedule(env, raw ? JSON.parse(raw) : { events: [] });
+  const event = data.events.find(e => e.id === id);
 
   if (!event) return new Response("Termin nicht gefunden", { status: 404 });
 
@@ -940,9 +1066,8 @@ export default {
       const cached = raw ? JSON.parse(raw) : null;
 
       // Nach dem Umbau oder bei leerem Speicher sofort neu laden
-      return json(
-        cached?.version === VERSION ? cached : await safeRefresh(env)
-      );
+      const data = cached?.version === VERSION ? cached : await safeRefresh(env);
+      return json(await withSchedule(env, data));
     }
 
     if (env.ASSETS) {
